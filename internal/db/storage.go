@@ -251,9 +251,8 @@ func (st *Storage) SaveEvents(ctx context.Context, evs []*Event, maxAgeDays int)
 
 		// votes
 		if ev.Event.Kind == 7 && len(etags) > 0 {
-			t := ev.Event.Tags.GetFirst([]string{"e"})
-			if t != nil {
-				targetEventID := t.Value()
+			if t := ev.Event.Tags.Find("e"); t != nil {
+				targetEventID := t[1]
 
 				var result Note
 				st.GormDB.WithContext(ctx).Where("event_id = ?", targetEventID).Find(&result) // only add votes for existing

@@ -75,9 +75,9 @@ func (r *authRelay) serve(w http.ResponseWriter, req *http.Request) {
 			var ev nostr.Event
 			_ = json.Unmarshal(msg[1], &ev)
 			ok, _ := ev.CheckSignature()
-			challenge := ev.Tags.GetFirst([]string{"challenge", ""})
+			challenge := ev.Tags.Find("challenge")
 			authed = ok && ev.Kind == nostr.KindClientAuthentication &&
-				challenge != nil && challenge.Value() == testChallenge
+				challenge != nil && challenge[1] == testChallenge
 			send("OK", ev.ID, authed, "")
 		case "REQ":
 			r.reqs.Add(1)

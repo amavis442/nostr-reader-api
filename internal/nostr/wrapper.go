@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -127,7 +128,7 @@ func (wrapper *Wrapper) DoReply(content string, replyEv db.Event) (db.Event, err
 	ev := db.Event{}
 	ev.Event = &nostr.Event{}
 	ev.Event.Tags = nostr.Tags{}
-	replyETags := replyEv.Event.Tags.GetAll([]string{"e"})
+	replyETags := slices.Collect(replyEv.Event.Tags.FindAll("e"))
 
 	ev.Event.PubKey, err = nostr.GetPublicKey(wrapper.Cfg.PrivateKey)
 	if err != nil {
