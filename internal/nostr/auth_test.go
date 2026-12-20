@@ -51,9 +51,6 @@ func (r *authRelay) serve(w http.ResponseWriter, req *http.Request) {
 		b, _ := json.Marshal(msg)
 		_ = wsutil.WriteServerText(conn, b)
 	}
-	// go-nostr v0.28.3 drops bytes that arrive together with the handshake
-	// response, so wait before sending the challenge, as a remote relay would.
-	time.Sleep(20 * time.Millisecond)
 	send("AUTH", testChallenge)
 
 	authed := false
@@ -111,8 +108,6 @@ func connectTestRelay(t *testing.T, srv *httptest.Server) (*Wrapper, *nostr.Rela
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(func() { _ = relay.Close() })
-	// Give the relay's read loop time to store the AUTH challenge.
-	time.Sleep(100 * time.Millisecond)
 	return &Wrapper{Cfg: WrapperConfig{PrivateKey: nostr.GeneratePrivateKey()}}, relay
 }
 
