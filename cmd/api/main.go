@@ -51,6 +51,13 @@ func closeLogFile(f *os.File) {
 }
 
 func main() {
+	os.Exit(run())
+}
+
+// run starts the API and returns the exit code: 0 after -h, -version or
+// -name, or when the server stops; 1 when the config cannot be loaded or the
+// database cannot be prepared.
+func run() int {
 	logFile, err := os.OpenFile("log.txt", os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o666)
 	if err != nil {
 		panic(err)
@@ -104,16 +111,16 @@ func main() {
 
 	if *helpPtr {
 		flag.Usage()
-		return
+		return 0
 	}
 	if *versionPtr {
 		fmt.Println(version)
-		return
+		return 0
 	}
 
 	if *namePtr {
 		fmt.Println(name)
-		return
+		return 0
 	}
 
 	slog.Info("Running in dev mode ", "mode", *modePtr)
@@ -123,7 +130,7 @@ func main() {
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		log.Println(err.Error())
-		os.Exit(1)
+		return 1
 	}
 
 	cfg.Interval = uint(*syncIntervalPtr)
@@ -151,7 +158,7 @@ func main() {
 	err = st.Connect(ctx, cfg.Database) // Does not make a connection immediately but prepares so it does not yet know if the pg server is available.
 	if err != nil {
 		log.Println(err.Error())
-		os.Exit(1)
+		return 1
 	}
 
 	if cleanStorage {
@@ -193,6 +200,8 @@ func main() {
 	httpServer.Start()
 
 	wg.Wait()
+
+	return 0
 }
 
 func intervalTask(wg *sync.WaitGroup, ctx context.Context, st *db.Storage, nostrWrapper *wrapper.Wrapper, maxAgeDays int, timeOut int, syncDisabled bool) {

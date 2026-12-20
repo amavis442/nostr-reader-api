@@ -71,7 +71,7 @@ func (s *HttpServer) Start() {
 	}
 
 	s.Routes(&c, port)
-	//router := routes(&c, port)
+	// router := routes(&c, port)
 
 	// Windows may be missing this
 	if err := mime.AddExtensionType(".js", "application/javascript"); err != nil {

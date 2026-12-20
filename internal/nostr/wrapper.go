@@ -219,8 +219,8 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 		for _, ev := range evs {
 			resultEv, ok := m.Load(ev.ID)
 			if !ok {
-				//log.Println(relay.URL, "::", ev.CreatedAt.Time().UTC())
-				//log.Println("Kind:", ev.Kind, "Event ID:", ev.ID)
+				// log.Println(relay.URL, "::", ev.CreatedAt.Time().UTC())
+				// log.Println("Kind:", ev.Kind, "Event ID:", ev.ID)
 
 				myEvent := &db.Event{}
 				myEvent.Event = &nostr.Event{}

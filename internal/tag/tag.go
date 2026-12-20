@@ -27,7 +27,7 @@ func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string
 
 	if len(ev.PubKey) != 64 {
 		err = errors.New("incorrect pubkey to long. max 64")
-		//fmt.Println("Incorrect pubkey to long max 64: ", ev.PubKey, " Content:", ev.Content)
+		// fmt.Println("Incorrect pubkey to long max 64: ", ev.PubKey, " Content:", ev.Content)
 	}
 	ptags = ptags[:0]
 	etags = etags[:0]

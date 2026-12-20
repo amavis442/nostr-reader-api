@@ -311,7 +311,7 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 	if strings.Count(ev.Content, "@npub") > 4 {
 		Garbage = true
 	}
-	//re.MatchString(ev.Content)
+	// re.MatchString(ev.Content)
 
 	ev.Content = strings.ReplaceAll(ev.Content, "\u0000", "")
 	ptagsSliceSize := ptagsNum
@@ -763,7 +763,7 @@ func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Even
 
 	var root_tags []string
 	for _, row := range notes {
-		//var etags []string
+		// var etags []string
 		var ev *nostr.Event
 		if err := json.Unmarshal(row.Raw, &ev); err != nil || ev == nil {
 			slog.Warn(logger.GetCallerInfo(1)+" skipping notification with invalid raw event", "error", err)
@@ -858,7 +858,7 @@ func (st *Storage) procesEventRows(rows *[]NotesAndProfiles) (map[string]Event, 
 
 		note.Profile.Followed = item.Followed
 		note.Bookmark = item.Bookmarked
-		//nostr.Event = json.Unmarshal()
+		// nostr.Event = json.Unmarshal()
 		note.Content = st.parseReferences(&note)
 
 		seenMap[item.ID] = note.Event.ID
@@ -881,7 +881,7 @@ func (st *Storage) parseReferences(note *Event) string {
 			pubkey := ref.Profile.PublicKey
 			if len(pubkey) == 64 {
 				if profile, err := st.FindProfile(context.TODO(), pubkey); err == nil && profile.Name.String != "" {
-					//content = event.Content[:ref.Start] + "[~" + profile.Name + "~]" + event.Content[ref.End:]
+					// content = event.Content[:ref.Start] + "[~" + profile.Name + "~]" + event.Content[ref.End:]
 					content = strings.ReplaceAll(content, ref.Text, "[~["+profile.Pubkey+"]~]")
 					note.Refs.Profile[profile.Pubkey] = &Profile{
 						Name:        profile.Name,
@@ -906,11 +906,11 @@ func (st *Storage) parseReferences(note *Event) string {
 					content = strings.ReplaceAll(content, ref.Text, "[~~["+refEv.Event.ID+"]~~]")
 					note.Refs.Event[refEv.Event.ID] = refEv.Event
 
-					//content = event.Content[:ref.Start] + "[~" + refEv.Content[0:end] + "~]" + event.Content[ref.End:]
+					// content = event.Content[:ref.Start] + "[~" + refEv.Content[0:end] + "~]" + event.Content[ref.End:]
 				}
 				if refEv == nil || err == sql.ErrNoRows {
 					content = strings.ReplaceAll(content, ref.Text, "[~~["+ref.Text[0:40]+"....]~~]")
-					//content = event.Content[:ref.Start] + "[~" + ref.Text[0:40] + "....~]" + event.Content[ref.End:]
+					// content = event.Content[:ref.Start] + "[~" + ref.Text[0:40] + "....~]" + event.Content[ref.End:]
 				}
 			}
 		}
@@ -1034,10 +1034,10 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 					childEvent.Tree = 1
 					childEvent.Children = make(map[string]*Event, 0)
 					item.Children[childEvent.Event.ID] = &childEvent
-					//eventMap[root_event_id] = item
+					// eventMap[root_event_id] = item
 				}
 				if reply_event_id.String != "" {
-					//fmt.Println("Child [", childEvent.Event.ID, "] :: replied to ["+reply_event_id.String+"] "+childEvent.Event.Content)
+					// fmt.Println("Child [", childEvent.Event.ID, "] :: replied to ["+reply_event_id.String+"] "+childEvent.Event.Content)
 					walk(&item, childEvent, reply_event_id.String, 1)
 				}
 			}
@@ -1052,7 +1052,7 @@ func walk(parent *Event, payload Event, reply_event_id string, level int64) bool
 	}
 
 	if parent.Event.ID == reply_event_id {
-		//fmt.Println("Found parent:: [", parent.Event.ID, "] :: ", parent.Event.Content)
+		// fmt.Println("Found parent:: [", parent.Event.ID, "] :: ", parent.Event.Content)
 		payload.Tree = level
 		if parent.Children == nil {
 			parent.Children = make(map[string]*Event, 0)
@@ -1098,7 +1098,7 @@ func (st *Storage) GetInbox(ctx context.Context, context string, p *Pagination, 
         ORDER BY np.event_created_at DESC`
 
 	var rows []NotesAndProfiles
-	//rows, err := tx.Query(ctx, qry, pubkey)
+	// rows, err := tx.Query(ctx, qry, pubkey)
 	err := st.session().WithContext(ctx).Raw(qry, pubkey).Limit(100).Find(&rows).Error
 	if err != nil {
 		slog.Error(logger.GetCallerInfo(1), "error", err)
@@ -1127,7 +1127,7 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 	FROM notes e LEFT JOIN profiles u ON (u.pubkey = e.pubkey )
 	LEFT JOIN blocks b on (b.pubkey = e.pubkey)
 	WHERE e.event_id = $1`
-	//qry = qry + "'" + id + "'"
+	// qry = qry + "'" + id + "'"
 	log.Println("Query:: ", qry)
 
 	var event Event
@@ -1250,7 +1250,7 @@ func (st *Storage) FindRawEvent(ctx context.Context, id string) (*Event, error) 
 
 	event := Event{}
 	event.Event = &nostr.Event{}
-	//ev := event.Event{}
+	// ev := event.Event{}
 	row := st.GormDB.WithContext(ctx).Raw(qry, id).Row()
 
 	err := row.Scan(&event.Event.ID, &event.Event.PubKey, &event.Event.Kind, &event.Event.CreatedAt,
@@ -1293,7 +1293,7 @@ func (st *Storage) CheckProfiles(ctx context.Context, pubkeys []string, epochtim
 // so its notes are hidden. Errors are printed; it always returns nil.
 func (st *Storage) CreateBlock(ctx context.Context, pubkey string) error {
 	blockPubkey := Block{Pubkey: pubkey}
-	//st.GormDB.Clauses(clause.OnConflict{DoNothing: true}).Create(&blockPubkey)
+	// st.GormDB.Clauses(clause.OnConflict{DoNothing: true}).Create(&blockPubkey)
 
 	if err := st.GormDB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&blockPubkey).Error; err != nil {
 		fmt.Println(err)

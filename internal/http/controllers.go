@@ -52,7 +52,7 @@ type Url struct {
 /**
  * Not all events are processed at once and we do not want to miss out on events, so put them in a queque and use FIFO to process.
  */
-//var EventsQueue = make([]nostr.Event, 0)
+// var EventsQueue = make([]nostr.Event, 0)
 
 // var ptagsQueue = make([]string, 0)
 var syncHash string = ""
@@ -358,7 +358,7 @@ func (c *Controller) StartSync() http.HandlerFunc {
 		syncHash = fmt.Sprint(time.Now().Unix())
 		response.Message = syncHash
 
-		//EventsQueue = EventsQueue[:0]
+		// EventsQueue = EventsQueue[:0]
 		createdAt := c.Db.GetLastTimeStamp(ctx)
 
 		filter := c.Nostr.GetEventData(createdAt, true)
@@ -525,7 +525,7 @@ func (c *Controller) Follow() http.HandlerFunc {
 				panic(err)
 			}
 			user.Pubkey = value.(string)
-			//log.Println(prefix, value, err)
+			// log.Println(prefix, value, err)
 		}
 
 		err = c.Db.CreateFollow(ctx, user.Pubkey)
@@ -1350,7 +1350,7 @@ func (c *Controller) SearchProfiles() http.HandlerFunc {
 		response.Status = "ok"
 		response.Message = "Profile"
 
-		//var err error
+		// var err error
 		searchStr := r.URL.Query().Get("q")
 		if searchStr == "" {
 			response.Status = "error"

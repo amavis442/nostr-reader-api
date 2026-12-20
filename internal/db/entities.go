@@ -124,7 +124,7 @@ type Profile struct {
 func (profile *Profile) BeforeCreate(tx *gorm.DB) (err error) {
 	newUUID, err := uuid.NewV7()
 	profile.UID = newUUID
-	//tx.Statement.SetColumn("uid", newUUID)
+	// tx.Statement.SetColumn("uid", newUUID)
 	return
 }
 
@@ -132,7 +132,7 @@ func (profile *Profile) BeforeCreate(tx *gorm.DB) (err error) {
 // before the profile is updated. It leaves UpdatedAt.Valid unchanged.
 func (profile *Profile) BeforeUpdate(tx *gorm.DB) (err error) {
 	profile.UpdatedAt.Time = time.Now()
-	//tx.Statement.SetColumn("updated_at", time.Now())
+	// tx.Statement.SetColumn("updated_at", time.Now())
 	return
 }
 

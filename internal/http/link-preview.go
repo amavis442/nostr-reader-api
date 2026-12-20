@@ -97,7 +97,7 @@ func Respond(w http.ResponseWriter, data map[string]interface{}) {
 // response status is not 200.
 func URLPreview(ctx context.Context, url string) (map[string]interface{}, error) {
 	const ConnectMaxWaitTime = 1 * time.Second
-	//const RequestMaxWaitTime = 5 * time.Second
+	// const RequestMaxWaitTime = 5 * time.Second
 
 	if url == "" {
 		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": fmt.Sprint(408), "error": "cannot do request: No url present"}, errors.New("cannot do request: No url present")
