@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	"amavis442/nostr-reader/internal/db"
 	domain "amavis442/nostr-reader/internal/domain"
@@ -57,9 +58,16 @@ func (s *Server) Routes(c *Controller, port string) {
 // @host localhost:8080
 // @BasePath /
 
+// Timeouts of the API server. They limit slow clients (reading the request
+// headers, idle keep-alive connections) without cutting off long handlers.
+const (
+	readHeaderTimeout = 10 * time.Second
+	idleTimeout       = 120 * time.Second
+)
+
 // Start builds a Controller from the server's database, nostr wrapper and max
 // note age, sets up the routes and serves the API on the configured port
-// (8080 when none is set). It blocks while serving and exits the process when
+// (8080 when none is set), with the timeouts above. It blocks while serving and exits the process when
 // the server cannot be started.
 func (s *Server) Start() {
 	var c Controller
@@ -83,7 +91,14 @@ func (s *Server) Start() {
 
 	slog.Info("Server running: http://localhost:" + port)
 
-	err := http.ListenAndServe(":"+port, s.Router)
+	srv := &http.Server{
+		Addr:    ":" + port,
+		Handler: s.Router,
+		// No ReadTimeout or WriteTimeout: handlers may run up to two minutes.
+		ReadHeaderTimeout: readHeaderTimeout,
+		IdleTimeout:       idleTimeout,
+	}
+	err := srv.ListenAndServe()
 	if err != nil {
 		slog.Error("could not start http server", "port", port, "error", err)
 		os.Exit(1)
