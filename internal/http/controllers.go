@@ -142,7 +142,6 @@ func (c *Controller) parseUrlParams(r *http.Request) PageRequest {
 // @Router       /api/getnotes [get]
 func (c *Controller) GetNotes() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
@@ -259,7 +258,6 @@ func (c *Controller) renderNotes(ctx context.Context, w http.ResponseWriter, r *
 // @Router       /api/getinbox [get]
 func (c *Controller) GetInbox() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
@@ -304,7 +302,6 @@ func (c *Controller) GetInbox() http.HandlerFunc {
 // @Router       /api/getnotifications [get]
 func (c *Controller) GetNotifications() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
@@ -457,7 +454,6 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 // @Router       /api/blockuser [post]
 func (c *Controller) BlockUser() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -503,7 +499,6 @@ func (c *Controller) BlockUser() http.HandlerFunc {
 // @Router       /api/followuser [post]
 func (c *Controller) Follow() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -562,7 +557,6 @@ func (c *Controller) Follow() http.HandlerFunc {
 // @Router       /api/unfollowuser [post]
 func (c *Controller) Unfollow() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -609,7 +603,6 @@ func (c *Controller) Unfollow() http.HandlerFunc {
 // @Router       /api/getfollowed [get]
 func (c *Controller) GetFollowedProfiles() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
@@ -647,7 +640,6 @@ func (c *Controller) GetFollowedProfiles() http.HandlerFunc {
 // @Router       /api/bookmark [post]
 func (c *Controller) AddBookMark() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -697,7 +689,6 @@ func (c *Controller) AddBookMark() http.HandlerFunc {
 // @Router       /api/removebookmark [post]
 func (c *Controller) RemoveBookMark() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -752,7 +743,6 @@ func (c *Controller) RemoveBookMark() http.HandlerFunc {
 // @Router       /api/addrelay [post]
 func (c *Controller) AddRelay() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -807,7 +797,6 @@ func (c *Controller) AddRelay() http.HandlerFunc {
 // @Router       /api/removerelay [post]
 func (c *Controller) RemoveRelay() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -857,7 +846,6 @@ func (c *Controller) RemoveRelay() http.HandlerFunc {
 // @Router       /api/getrelays [get]
 func (c *Controller) GetRelays() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -896,7 +884,6 @@ func (c *Controller) GetRelays() http.HandlerFunc {
 // @Router       /api/getnewnotescount [get]
 func (c *Controller) GetNewNotesCount() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -959,7 +946,6 @@ func (c *Controller) GetNewNotesCount() http.HandlerFunc {
 // @Router       /api/notes/caught-up [post]
 func (c *Controller) MarkCaughtUp() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -1004,7 +990,6 @@ func (c *Controller) MarkCaughtUp() http.HandlerFunc {
 // @Router       /api/notes/caught-up [get]
 func (c *Controller) GetCaughtUp() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -1032,7 +1017,6 @@ func (c *Controller) GetCaughtUp() http.HandlerFunc {
 // first. The handler is not routed.
 func (c *Controller) SearchEvent() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 
@@ -1082,7 +1066,6 @@ func (c *Controller) SearchEvent() http.HandlerFunc {
 // TODO: cancel this request when a new next or refresh page comes in.
 func (c *Controller) PreviewLink() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -1125,7 +1108,6 @@ func (c *Controller) PreviewLink() http.HandlerFunc {
 // @Router       /api/publish [post]
 func (c *Controller) Publish() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
@@ -1221,7 +1203,6 @@ func (c *Controller) Publish() http.HandlerFunc {
 // @Router       /api/getmetadata [get]
 func (c *Controller) GetMetaData() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 
@@ -1274,7 +1255,6 @@ func (c *Controller) GetMetaData() http.HandlerFunc {
 // @Router       /api/setmetadata [post]
 func (c *Controller) SetMetaData() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 
