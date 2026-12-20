@@ -1,10 +1,11 @@
 package nostr
 
 import (
-	"amavis442/nostr-reader/internal/db"
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"amavis442/nostr-reader/internal/db"
 )
 
 func TestMetadataContentUsesNIPFieldNames(t *testing.T) {

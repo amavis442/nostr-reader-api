@@ -1,10 +1,6 @@
 package http
 
 import (
-	"amavis442/nostr-reader/internal/db"
-	domain "amavis442/nostr-reader/internal/domain"
-	"amavis442/nostr-reader/internal/logger"
-	wrapper "amavis442/nostr-reader/internal/nostr"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -15,6 +11,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"amavis442/nostr-reader/internal/db"
+	domain "amavis442/nostr-reader/internal/domain"
+	"amavis442/nostr-reader/internal/logger"
+	wrapper "amavis442/nostr-reader/internal/nostr"
 
 	"github.com/go-chi/render"
 	"github.com/nbd-wtf/go-nostr"
@@ -369,7 +370,7 @@ func (c *Controller) StartSync() http.HandlerFunc {
 		}
 
 		// Todo build check for ttl so user data is not refreshed every time.
-		var tresholdTime = time.Now().Unix() - 60*60*24
+		tresholdTime := time.Now().Unix() - 60*60*24
 
 		pubkeys, _ = c.Db.CheckProfiles(ctx, pubkeys, tresholdTime)
 		// Last but not least, try to get the user metadata and persist it.
@@ -409,7 +410,7 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 
 		log.Println("Sync event with Id: ", j.ID)
-		var tagMap = make(nostr.TagMap, 0)
+		tagMap := make(nostr.TagMap, 0)
 		tagMap["e"] = []string{j.ID}
 		filter := nostr.Filter{
 			Tags:  tagMap,
@@ -1189,7 +1190,6 @@ func (c *Controller) Publish() http.HandlerFunc {
 
 		wg.Wait()
 	}
-
 }
 
 // GetMetaData returns a handler that fetches the user's profile metadata from

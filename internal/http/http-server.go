@@ -1,14 +1,15 @@
 package http
 
 import (
-	"amavis442/nostr-reader/internal/db"
-	domain "amavis442/nostr-reader/internal/domain"
-	wrapper "amavis442/nostr-reader/internal/nostr"
 	"fmt"
 	"log/slog"
 	"mime"
 	"net/http"
 	"os"
+
+	"amavis442/nostr-reader/internal/db"
+	domain "amavis442/nostr-reader/internal/domain"
+	wrapper "amavis442/nostr-reader/internal/nostr"
 
 	"github.com/go-chi/chi"
 )
@@ -64,7 +65,7 @@ func (s *HttpServer) Start() {
 	c.Nostr = s.Nostr
 	c.MaxNoteAge = s.MaxNoteAge
 
-	var port = "8080"
+	port := "8080"
 	if s.Server.Port > 0 {
 		port = fmt.Sprint(s.Server.Port)
 	}

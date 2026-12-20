@@ -36,7 +36,7 @@ func routes(c *Controller, port string, cfg *ServerConfig) *chi.Mux {
 	}))
 
 	router.Get("/swagger/*", httpSwagger.Handler(
-		httpSwagger.URL("http://localhost:"+port+"/swagger/doc.json"), //The url pointing to API definition
+		httpSwagger.URL("http://localhost:"+port+"/swagger/doc.json"), // The url pointing to API definition
 	))
 
 	router.Get("/api/getnotes", c.GetNotes())

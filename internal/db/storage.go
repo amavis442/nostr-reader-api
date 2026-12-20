@@ -1,8 +1,6 @@
 package db
 
 import (
-	"amavis442/nostr-reader/internal/logger"
-	"amavis442/nostr-reader/internal/tag"
 	"bytes"
 	"context"
 	"database/sql"
@@ -15,6 +13,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"amavis442/nostr-reader/internal/logger"
+	"amavis442/nostr-reader/internal/tag"
 
 	// Sqlite driver based on CGO
 	"github.com/google/uuid"
@@ -300,7 +301,7 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 	ev.Content = strings.ReplaceAll(ev.Content, "<br>", "\n")
 	ev.Content = strings.ReplaceAll(ev.Content, "<br/>", "\n")
 
-	var Garbage = false
+	Garbage := false
 	for _, f := range st.Filter {
 		matched, _ := regexp.MatchString(f, ev.Content)
 		if matched {
@@ -874,7 +875,7 @@ func (st *Storage) parseReferences(note *Event) string {
 	note.Refs.Profile = make(map[string]*Profile, 0)
 	note.Refs.Event = make(map[string]*nostr.Event, 0)
 
-	var content = note.Event.Content
+	content := note.Event.Content
 	for _, ref := range refs {
 		if ref.Profile != nil {
 			pubkey := ref.Profile.PublicKey
@@ -935,12 +936,12 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 		Joins("JOIN trees ON (trees.event_id = notes.event_id)").
 		Joins("LEFT JOIN profiles ON (profiles.pubkey = notes.pubkey)").
 		Joins("LEFT JOIN blocks ON (blocks.pubkey = notes.pubkey)").
-		//Joins("LEFT JOIN seens on (seens.event_id = notes.event_id)").
+		// Joins("LEFT JOIN seens on (seens.event_id = notes.event_id)").
 		Joins("LEFT JOIN follows ON (follows.pubkey = notes.pubkey)").
 		Joins("LEFT JOIN bookmarks ON (bookmarks.event_id = notes.event_id)").
 		Where("notes.kind = 1").
 		Where("blocks.pubkey IS NULL").
-		//Where("seens.event_id IS NULL").
+		// Where("seens.event_id IS NULL").
 		Where("notes.garbage = false")
 
 	eventIds := make([]string, 0, len(eventMap))
@@ -982,7 +983,7 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 
 		if err := treeRows.Scan(&root_event_id, &reply_event_id, &id,
 			&childEvent.Event.ID, &childEvent.Event.PubKey, &childEvent.Event.Kind, &childEvent.Event.CreatedAt, &childEvent.Event.Content, &childEvent.Event.Tags, &childEvent.Event.Sig,
-			(pq.Array)(&childEvent.Etags), (pq.Array)(&childEvent.Ptags), &name, &about, &picture,
+			pq.Array(&childEvent.Etags), pq.Array(&childEvent.Ptags), &name, &about, &picture,
 			&website, &nip05, &lud16, &displayname, &followed, &bookmarked); err != nil {
 			return err
 		}
@@ -1028,7 +1029,6 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 		childEvent.Content = st.parseReferences(&childEvent)
 
 		if item, ok := eventMap[root_event_id]; ok {
-
 			if reply_event_id.Valid {
 				if reply_event_id.String == "" {
 					childEvent.Tree = 1
@@ -1041,7 +1041,6 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 					walk(&item, childEvent, reply_event_id.String, 1)
 				}
 			}
-
 		}
 	}
 	return treeRows.Err()
@@ -1123,7 +1122,7 @@ func (st *Storage) GetInbox(ctx context.Context, context string, p *Pagination, 
 // FindEvent returns the note with event id id, with its author's profile and
 // its replies. When no note is found the returned Event has an empty id.
 func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
-	var qry = `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.tags_full::json, e.sig, e.etags, e.ptags,
+	qry := `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.tags_full::json, e.sig, e.etags, e.ptags,
 	u.name, u.about , u.picture, u.website, u.nip05, u.lud16, u.display_name
 	FROM notes e LEFT JOIN profiles u ON (u.pubkey = e.pubkey )
 	LEFT JOIN blocks b on (b.pubkey = e.pubkey)
@@ -1144,7 +1143,7 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 
 	row := st.GormDB.WithContext(ctx).Raw(qry, id).Row()
 	err := row.Scan(&event.Event.ID, &event.Event.PubKey, &event.Event.Kind, &event.Event.CreatedAt, &event.Event.Content, &event.Event.Tags, &event.Event.Sig,
-		(pq.Array)(&event.Etags), (pq.Array)(&event.Ptags), &name, &about, &picture, &website, &nip05, &lud16, &displayname)
+		pq.Array(&event.Etags), pq.Array(&event.Ptags), &name, &about, &picture, &website, &nip05, &lud16, &displayname)
 	switch err {
 	case nil:
 		// found
@@ -1198,7 +1197,7 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 
 		if err := treeRows.Scan(&root_event_id, &reply_event_id, &id,
 			&childEvent.Event.ID, &childEvent.Event.PubKey, &childEvent.Event.Kind, &childEvent.Event.CreatedAt, &childEvent.Event.Content, &childEvent.Event.Tags, &childEvent.Event.Sig,
-			(pq.Array)(&childEvent.Etags), (pq.Array)(&childEvent.Ptags), &name, &about, &picture,
+			pq.Array(&childEvent.Etags), pq.Array(&childEvent.Ptags), &name, &about, &picture,
 			&website, &nip05, &lud16, &displayname, &followed, &bookmarked); err != nil {
 			log.Println("FindEvent() -> Query:: ", err.Error())
 			panic(err)
@@ -1245,7 +1244,7 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 // without profile or replies. It returns sql.ErrNoRows when there is no such
 // note.
 func (st *Storage) FindRawEvent(ctx context.Context, id string) (*Event, error) {
-	var qry = `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.sig, e.tags_full::json
+	qry := `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.sig, e.tags_full::json
 	FROM notes e
 	WHERE e.event_id = $1`
 

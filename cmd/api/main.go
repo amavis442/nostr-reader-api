@@ -4,11 +4,6 @@
 package main
 
 import (
-	"amavis442/nostr-reader/internal/config"
-	"amavis442/nostr-reader/internal/db"
-	domain "amavis442/nostr-reader/internal/domain"
-	"amavis442/nostr-reader/internal/http"
-	wrapper "amavis442/nostr-reader/internal/nostr"
 	"context"
 	"flag"
 	"fmt"
@@ -21,6 +16,12 @@ import (
 	"syscall"
 	"time"
 
+	"amavis442/nostr-reader/internal/config"
+	"amavis442/nostr-reader/internal/db"
+	domain "amavis442/nostr-reader/internal/domain"
+	"amavis442/nostr-reader/internal/http"
+	wrapper "amavis442/nostr-reader/internal/nostr"
+
 	"github.com/nbd-wtf/go-nostr"
 )
 
@@ -29,14 +30,13 @@ const name = "nostr-reader"
 const version = "0.1.1"
 
 func getFireSignalsChannel() chan os.Signal {
-
 	c := make(chan os.Signal, 1)
 	signal.Notify(c,
 		// https://www.gnu.org/software/libc/manual/html_node/Termination-Signals.html
 		syscall.SIGTERM, // "the normal way to politely ask a program to terminate"
 		syscall.SIGINT,  // Ctrl+C
 		syscall.SIGQUIT, // Ctrl-\
-		//syscall.SIGKILL, // "always fatal", "SIGKILL and SIGSTOP may not be caught by a program"
+		// syscall.SIGKILL, // "always fatal", "SIGKILL and SIGSTOP may not be caught by a program"
 		syscall.SIGHUP, // "terminal is disconnected"
 	)
 	return c
@@ -51,7 +51,7 @@ func closeLogFile(f *os.File) {
 }
 
 func main() {
-	logFile, err := os.OpenFile("log.txt", os.O_CREATE|os.O_APPEND|os.O_RDWR, 0666)
+	logFile, err := os.OpenFile("log.txt", os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o666)
 	if err != nil {
 		panic(err)
 	}
@@ -77,7 +77,7 @@ func main() {
 	}()
 
 	devMode := false
-	var cleanStorage = false
+	cleanStorage := false
 
 	helpPtr := flag.Bool("h", false, "Show help dialog")
 	modePtr := flag.Bool("dev", false, "Run in dev mode?")
@@ -139,7 +139,7 @@ func main() {
 	slog.Info(fmt.Sprintf("Your public key is: %s", cfg.Nostr.PubKey))
 	slog.Info(fmt.Sprintf("Your npub is: %s", cfg.Nostr.Npub))
 
-	var ctx = context.Background()
+	ctx := context.Background()
 	var nostrWrapper wrapper.Wrapper
 
 	nostrWrapper.SetConfig(cfg.Nostr)
@@ -149,7 +149,6 @@ func main() {
 	st.Pubkey = cfg.Nostr.PubKey
 
 	err = st.Connect(ctx, cfg.Database) // Does not make a connection immediately but prepares so it does not yet know if the pg server is available.
-
 	if err != nil {
 		log.Println(err.Error())
 		os.Exit(1)
@@ -221,7 +220,7 @@ func intervalTask(wg *sync.WaitGroup, ctx context.Context, st *db.Storage, nostr
 
 	if len(missingEventIds) > 0 {
 		slog.Info("Sniping missing events...........")
-		//need to try to get them
+		// need to try to get them
 		filter = nostr.Filter{
 			IDs: missingEventIds,
 		}
@@ -234,5 +233,4 @@ func intervalTask(wg *sync.WaitGroup, ctx context.Context, st *db.Storage, nostr
 	}
 
 	slog.Info("Done syncing")
-
 }

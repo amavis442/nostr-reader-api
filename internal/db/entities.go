@@ -116,7 +116,7 @@ type Profile struct {
 	UpdatedAt   sql.NullTime   `gorm:"type:timestamp;default:null" json:"-" db:"updated_at"`
 	Followed    bool           `gorm:"type:bool;default:false;not null" json:"followed" db:"-"`
 	Blocked     bool           `gorm:"type:bool;default:false;not null" json:"blocked" db:"-"`
-	//Notes       []Note         `gorm:"foreignKey:ProfileID;references:ID"`
+	// Notes       []Note         `gorm:"foreignKey:ProfileID;references:ID"`
 }
 
 // BeforeCreate is a GORM hook that gives a new profile a UUIDv7 in UID. It

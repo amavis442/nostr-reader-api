@@ -1,10 +1,6 @@
 package config
 
 import (
-	"amavis442/nostr-reader/internal/db"
-	domain "amavis442/nostr-reader/internal/domain"
-	"amavis442/nostr-reader/internal/http"
-	wrapper "amavis442/nostr-reader/internal/nostr"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -12,6 +8,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"amavis442/nostr-reader/internal/db"
+	domain "amavis442/nostr-reader/internal/domain"
+	"amavis442/nostr-reader/internal/http"
+	wrapper "amavis442/nostr-reader/internal/nostr"
 
 	"github.com/nbd-wtf/go-nostr"
 	"github.com/nbd-wtf/go-nostr/nip19"
@@ -59,7 +60,7 @@ func LoadConfig() (*Config, error) {
 	}
 	dir = filepath.Join(dir, "nostr-reader")
 	fp := filepath.Join(dir, "config.json")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
 
@@ -92,7 +93,6 @@ func LoadConfig() (*Config, error) {
 			return nil, err
 		}
 	} else {
-
 		pubKey, _ = nostr.GetPublicKey(cfg.Nostr.PrivateKey)
 	}
 
