@@ -18,7 +18,7 @@ BINARY := nostr-reader-api$(BINARY_EXT)
 BIN_DIR := bin
 GOFLAGS = -ldflags="-s -w"
 
-.PHONY: all build run clean
+.PHONY: all build run clean lint fmt vet test
 
 all: clean build
 
@@ -29,6 +29,19 @@ build:
 
 run:
 	go run ./cmd/api
+
+# Code quality (requires golangci-lint v2, configured in .golangci.yml)
+lint:
+	golangci-lint run ./...
+
+fmt:
+	golangci-lint fmt ./...
+
+vet:
+	go vet ./...
+
+test: lint
+	go test ./...
 
 clean:
 	$(RMDIR) $(BIN_DIR)
