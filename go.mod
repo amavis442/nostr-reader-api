@@ -1,8 +1,6 @@
 module amavis442/nostr-reader
 
-go 1.22.0
-
-toolchain go1.22.1
+go 1.26
 
 require (
 	github.com/doug-martin/goqu/v9 v9.19.0
@@ -74,7 +72,7 @@ require (
 	github.com/go-sql-driver/mysql v1.7.1 // indirect
 	github.com/gobwas/httphead v0.1.0 // indirect
 	github.com/gobwas/pool v0.2.1 // indirect
-	github.com/gobwas/ws v1.3.2 // indirect
+	github.com/gobwas/ws v1.6.1 // indirect
 	github.com/golang-migrate/migrate v3.5.4+incompatible // indirect
 	github.com/golang-migrate/migrate/v4 v4.18.1
 	github.com/gorilla/css v1.0.1 // indirect
