@@ -647,8 +647,8 @@ func (st *Storage) GetNotes(ctx context.Context, _ string, p *Pagination, option
 	})
 
 	if len(rows) > 0 {
-		maxTS := uint64(rows[0].EventCreatedAt)
-		minTS := uint64(rows[len(rows)-1].EventCreatedAt)
+		maxTS := timestampCursor(int64(rows[0].EventCreatedAt))
+		minTS := timestampCursor(int64(rows[len(rows)-1].EventCreatedAt))
 
 		// Return the oldest timestamp on the page as cursor — the frontend uses it
 		// for "prev" navigation (event_created_at < minTS).
@@ -740,8 +740,8 @@ func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Even
 	perPage := int(p.GetPerPage())
 
 	if len(notes) > 0 {
-		maxTS := uint64(notes[0].EventCreatedAt)
-		minTS := uint64(notes[len(notes)-1].EventCreatedAt)
+		maxTS := timestampCursor(notes[0].EventCreatedAt)
+		minTS := timestampCursor(notes[len(notes)-1].EventCreatedAt)
 		p.Cursor = minTS
 
 		partialPage := len(notes) < perPage

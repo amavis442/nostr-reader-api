@@ -1376,13 +1376,13 @@ func (c *Controller) SearchProfiles() http.HandlerFunc {
 		if len(*profiles) < 1 && err == nil {
 			event, err := c.Nostr.SearchProfileByNpub(ctx, pubkey)
 			if err != nil {
-				slog.Error(err.Error())
+				slog.Error("cannot search profile on the relays", "error", err)
 				response.Status = "error"
 				response.Message = err.Error()
 			}
 			if err == nil && event.Event != nil {
 				if err := c.Db.SaveProfile(ctx, &event); err != nil {
-					slog.Error(err.Error())
+					slog.Error("cannot save found profile", "error", err)
 					response.Status = "error"
 					response.Message = err.Error()
 				}

@@ -12,6 +12,15 @@ type Pagination struct {
 	HasPrev   bool   `json:"has_prev"`
 }
 
+// timestampCursor returns the Unix timestamp ts as a page cursor; a negative
+// timestamp, which a valid event never has, becomes 0.
+func timestampCursor(ts int64) uint64 {
+	if ts < 0 {
+		return 0
+	}
+	return uint64(ts)
+}
+
 // SetCursor sets the cursor: the event_created_at Unix timestamp that the page
 // starts from, or 0 for the latest page.
 func (p *Pagination) SetCursor(cursor uint64) {

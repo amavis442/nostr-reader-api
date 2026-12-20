@@ -59,7 +59,7 @@ func main() {
 // -name, or when the server stops; 1 when the config cannot be loaded or the
 // database cannot be prepared.
 func run() int {
-	logFile, err := os.OpenFile("log.txt", os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o666)
+	logFile, err := os.OpenFile("log.txt", os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o600)
 	if err != nil {
 		panic(err)
 	}

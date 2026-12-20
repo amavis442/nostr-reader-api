@@ -42,6 +42,22 @@ func configDir() (string, error) {
 	}
 }
 
+// readConfigFile reads config.json from dir, without following a path that
+// leaves dir.
+func readConfigFile(dir string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			slog.Warn("cannot close config directory", "error", err.Error())
+		}
+	}()
+
+	return root.ReadFile("config.json")
+}
+
 // LoadConfig reads nostr-reader/config.json from the user's config directory
 // (~/.config on macOS, os.UserConfigDir elsewhere), creating that directory
 // when it is missing. It derives the public key, nsec and npub from the
@@ -57,12 +73,11 @@ func LoadConfig() (*Config, error) {
 		return nil, err
 	}
 	dir = filepath.Join(dir, "nostr-reader")
-	fp := filepath.Join(dir, "config.json")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
 
-	content, err := os.ReadFile(fp)
+	content, err := readConfigFile(dir)
 	if err != nil {
 		fmt.Println("Done", err)
 		slog.Error("Error when opening file", "error", err.Error())
