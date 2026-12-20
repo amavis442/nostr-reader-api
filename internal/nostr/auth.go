@@ -71,9 +71,16 @@ func subscribeOnce(ctx context.Context, relay *nostr.Relay, filter nostr.Filter)
 	var evs []*nostr.Event
 	for {
 		select {
-		case ev := <-sub.Events:
-			if ev == nil {
-				return evs, "", nil
+		case ev, ok := <-sub.Events:
+			if !ok {
+				// go-nostr also closes Events after a CLOSED, so the
+				// reason may be waiting.
+				select {
+				case reason := <-sub.ClosedReason:
+					return evs, reason, nil
+				default:
+					return evs, "", nil
+				}
 			}
 			evs = append(evs, ev)
 		case <-sub.EndOfStoredEvents:

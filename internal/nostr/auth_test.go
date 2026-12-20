@@ -10,8 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gobwas/ws"
-	"github.com/gobwas/ws/wsutil"
+	"github.com/coder/websocket"
 	"github.com/nbd-wtf/go-nostr"
 )
 
@@ -40,25 +39,23 @@ func newAuthRelay(t *testing.T) (*authRelay, *httptest.Server) {
 }
 
 func (r *authRelay) serve(w http.ResponseWriter, req *http.Request) {
-	conn, _, _, err := ws.UpgradeHTTP(req, w)
+	conn, err := websocket.Accept(w, req, nil)
 	if err != nil {
-		r.t.Errorf("upgrade: %v", err)
+		r.t.Errorf("accept: %v", err)
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.CloseNow() }()
+	ctx := req.Context()
 
 	send := func(msg ...any) {
 		b, _ := json.Marshal(msg)
-		_ = wsutil.WriteServerText(conn, b)
+		_ = conn.Write(ctx, websocket.MessageText, b)
 	}
-	// go-nostr v0.28.3 drops bytes that arrive together with the handshake
-	// response, so wait before sending the challenge, as a remote relay would.
-	time.Sleep(20 * time.Millisecond)
 	send("AUTH", testChallenge)
 
 	authed := false
 	for {
-		data, err := wsutil.ReadClientText(conn)
+		_, data, err := conn.Read(ctx)
 		if err != nil {
 			return
 		}
@@ -75,9 +72,9 @@ func (r *authRelay) serve(w http.ResponseWriter, req *http.Request) {
 			var ev nostr.Event
 			_ = json.Unmarshal(msg[1], &ev)
 			ok, _ := ev.CheckSignature()
-			challenge := ev.Tags.GetFirst([]string{"challenge", ""})
+			challenge := ev.Tags.Find("challenge")
 			authed = ok && ev.Kind == nostr.KindClientAuthentication &&
-				challenge != nil && challenge.Value() == testChallenge
+				challenge != nil && challenge[1] == testChallenge
 			send("OK", ev.ID, authed, "")
 		case "REQ":
 			r.reqs.Add(1)
@@ -111,8 +108,6 @@ func connectTestRelay(t *testing.T, srv *httptest.Server) (*Wrapper, *nostr.Rela
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(func() { _ = relay.Close() })
-	// Give the relay's read loop time to store the AUTH challenge.
-	time.Sleep(100 * time.Millisecond)
 	return &Wrapper{Cfg: WrapperConfig{PrivateKey: nostr.GeneratePrivateKey()}}, relay
 }
 

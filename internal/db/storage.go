@@ -22,7 +22,6 @@ import (
 	"github.com/lib/pq"
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/nbd-wtf/go-nostr"
-	sdk "github.com/nbd-wtf/nostr-sdk"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -252,9 +251,8 @@ func (st *Storage) SaveEvents(ctx context.Context, evs []*Event, maxAgeDays int)
 
 		// votes
 		if ev.Event.Kind == 7 && len(etags) > 0 {
-			t := ev.Event.Tags.GetFirst([]string{"e"})
-			if t != nil {
-				targetEventID := t.Value()
+			if t := ev.Event.Tags.Find("e"); t != nil {
+				targetEventID := t[1]
 
 				var result Note
 				st.GormDB.WithContext(ctx).Where("event_id = ?", targetEventID).Find(&result) // only add votes for existing
@@ -872,15 +870,15 @@ func (st *Storage) procesEventRows(ctx context.Context, rows *[]NotesAndProfiles
 }
 
 func (st *Storage) parseReferences(ctx context.Context, note *Event) string {
-	refs := sdk.ParseReferences(note.Event)
+	refs := parseMentions(note.Event.Content)
 	note.Refs = Refs{}
 	note.Refs.Profile = make(map[string]*Profile, 0)
 	note.Refs.Event = make(map[string]*nostr.Event, 0)
 
 	content := note.Event.Content
 	for _, ref := range refs {
-		if ref.Profile != nil {
-			pubkey := ref.Profile.PublicKey
+		if pp, ok := ref.Pointer.(nostr.ProfilePointer); ok {
+			pubkey := pp.PublicKey
 			if len(pubkey) == 64 {
 				if profile, err := st.FindProfile(ctx, pubkey); err == nil && profile.Name.String != "" {
 					// content = event.Content[:ref.Start] + "[~" + profile.Name + "~]" + event.Content[ref.End:]
@@ -901,9 +899,9 @@ func (st *Storage) parseReferences(ctx context.Context, note *Event) string {
 				}
 			}
 		}
-		if ref.Event != nil {
-			if len(ref.Event.ID) == 64 {
-				refEv, err := st.FindRawEvent(ctx, ref.Event.ID)
+		if ep, ok := ref.Pointer.(nostr.EventPointer); ok {
+			if len(ep.ID) == 64 {
+				refEv, err := st.FindRawEvent(ctx, ep.ID)
 				if err == nil && refEv != nil {
 					content = strings.ReplaceAll(content, ref.Text, "[~~["+refEv.Event.ID+"]~~]")
 					note.Refs.Event[refEv.Event.ID] = refEv.Event
