@@ -9,7 +9,16 @@ const docTemplate = `{
     "info": {
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
-        "contact": {},
+        "termsOfService": "http://swaggerouter.io/terms/",
+        "contact": {
+            "name": "API Support",
+            "url": "http://www.swaggerouter.io/support",
+            "email": "support@swaggerouter.io"
+        },
+        "license": {
+            "name": "Apache 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
+        },
         "version": "{{.Version}}"
     },
     "host": "{{.Host}}",
@@ -223,6 +232,85 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/getbookmarked": {
+            "get": {
+                "description": "Returns one page of bookmarked notes. The context parameter is ignored: this endpoint always returns the bookmark feed.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bookmark"
+                ],
+                "summary": "Retrieve bookmarked notes",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Unix timestamp cursor (event_created_at); 0 loads the latest page",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "next",
+                            "prev"
+                        ],
+                        "type": "string",
+                        "description": "Pagination direction",
+                        "name": "direction",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Results per page",
+                        "name": "per_page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Force refresh ignoring cache",
+                        "name": "renew",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Since timestamp",
+                        "name": "since",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/http.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/api/getfollowed": {
             "get": {
                 "description": "Profiles of the followed users",
@@ -336,47 +424,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/getlastseenid": {
-            "get": {
-                "description": "Last seen note id",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "notes"
-                ],
-                "summary": "Last seen note id",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/http.Response"
-                        }
-                    },
-                    "400": {
-                        "description": "error",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "404": {
-                        "description": "error",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "500": {
-                        "description": "error",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
         "/api/getmetadata": {
             "get": {
                 "description": "Fetches the authenticated user's profile metadata from relays",
@@ -420,7 +467,7 @@ const docTemplate = `{
         },
         "/api/getnewnotescount": {
             "get": {
-                "description": "Returns the number of notes newer than the last seen note id",
+                "description": "Returns the number of notes newer than the stored read watermark for the given context",
                 "consumes": [
                     "application/json"
                 ],
@@ -712,6 +759,88 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/notes/caught-up": {
+            "get": {
+                "description": "Returns the event_created_at timestamp that was last stored as the read watermark for the given context.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notes"
+                ],
+                "summary": "Get read watermark",
+                "parameters": [
+                    {
+                        "enum": [
+                            "follow",
+                            "bookmark",
+                            "global"
+                        ],
+                        "type": "string",
+                        "description": "Feed context",
+                        "name": "context",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/http.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Stores the current MAX(event_created_at) for the given context as the read watermark. Call this when paginating forward yields no more notes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notes"
+                ],
+                "summary": "Mark feed as caught up",
+                "parameters": [
+                    {
+                        "enum": [
+                            "follow",
+                            "bookmark",
+                            "global"
+                        ],
+                        "type": "string",
+                        "description": "Feed context",
+                        "name": "context",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/http.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/api/publish": {
             "post": {
                 "description": "Publishes a new note or a reply to an existing note and broadcasts it to relays",
@@ -961,6 +1090,35 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/sync": {
+            "get": {
+                "description": "Fetches new events from the relays since the newest stored note and saves them, then refreshes the profiles of their authors. Message holds the sync hash (Unix time of the sync).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notes"
+                ],
+                "summary": "Sync notes from the relays",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/http.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/api/unfollowuser": {
             "post": {
                 "description": "UnFollow a user",
@@ -1125,12 +1283,12 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
+	Version:          "1.0",
+	Host:             "localhost:8080",
+	BasePath:         "/",
 	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Title:            "Nostr Reader API",
+	Description:      "Nostr Reader Api.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

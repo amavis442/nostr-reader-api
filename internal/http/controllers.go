@@ -147,12 +147,6 @@ func (c *Controller) GetNotes() http.HandlerFunc {
 
 		p := c.parseUrlParams(r)
 
-		pagination := db.Pagination{}
-		pagination.SetCursor(p.Cursor)
-		pagination.SetDirection(p.Direction)
-		pagination.SetPerPage(p.PerPage)
-		pagination.SetSince(p.Since)
-
 		var options db.Options
 		switch p.Context {
 		case "refresh":
@@ -169,34 +163,79 @@ func (c *Controller) GetNotes() http.HandlerFunc {
 			options = db.Options{Follow: true, BookMark: false, Renew: p.Renew}
 		}
 
-		events, err := c.Db.GetNotes(ctx, p.Context, &pagination, options)
-		if err != nil {
-			slog.Error(logger.GetCallerInfo(1), "error", err.Error())
-		}
-
-		data := &ResponseEventData{Paging: &pagination, Events: events}
-		response := &Response{}
-
-		response.Status = "ok"
-		response.Message = "Data ok"
-		if len(*data.Events) == 0 {
-			response.Status = "empty"
-			response.Message = "No results"
-			pagination.SetCursor(p.Cursor)
-			pagination.SetDirection(p.Direction)
-			pagination.SetPerPage(p.PerPage)
-			pagination.SetSince(p.Since)
-			data.Paging = &pagination
-			data.Events = events
-		}
-
-		if err != nil {
-			response.Status = "failed"
-			response.Message = err.Error()
-		}
-		response.Data = data
-		render.JSON(w, r, response)
+		c.renderNotes(ctx, w, r, p, p.Context, options)
 	}
+}
+
+// GetBookMarked returns a handler that writes one page of bookmarked notes as
+// JSON, in the same response format as GetNotes. The context query parameter
+// is ignored, so the client's "refresh" context still yields the bookmark feed.
+//
+// @Summary      Retrieve bookmarked notes
+// @Description  Returns one page of bookmarked notes. The context parameter is ignored: this endpoint always returns the bookmark feed.
+// @Tags         bookmark
+// @Accept       json
+// @Produce      json
+// @Param		cursor		query	int		false	"Unix timestamp cursor (event_created_at); 0 loads the latest page"
+// @Param		direction	query	string	false	"Pagination direction" Enums(next,prev)
+// @Param		per_page	query	int		false	"Results per page" Default(10)
+// @Param		renew		query	bool	false	"Force refresh ignoring cache" Default(false)
+// @Param		since		query	int		false	"Since timestamp"
+// @Success      200  {object}  Response
+// @Failure      400  {string}  string    "error"
+// @Failure      404  {string}  string    "error"
+// @Failure      500  {string}  string    "error"
+// @Router       /api/getbookmarked [get]
+func (c *Controller) GetBookMarked() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+		defer cancel()
+
+		p := c.parseUrlParams(r)
+		options := db.Options{Follow: false, BookMark: true, Renew: p.Renew}
+
+		c.renderNotes(ctx, w, r, p, "bookmark", options)
+	}
+}
+
+// renderNotes loads one page of notes that match options and writes it to w
+// as a JSON Response. Status is "ok" when notes were found, "empty" when the
+// page has no notes (paging then echoes the request) and "failed" on a
+// database error.
+func (c *Controller) renderNotes(ctx context.Context, w http.ResponseWriter, r *http.Request, p PageRequest, feedContext string, options db.Options) {
+	pagination := db.Pagination{}
+	pagination.SetCursor(p.Cursor)
+	pagination.SetDirection(p.Direction)
+	pagination.SetPerPage(p.PerPage)
+	pagination.SetSince(p.Since)
+
+	events, err := c.Db.GetNotes(ctx, feedContext, &pagination, options)
+	if err != nil {
+		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
+	}
+
+	data := &ResponseEventData{Paging: &pagination, Events: events}
+	response := &Response{}
+
+	response.Status = "ok"
+	response.Message = "Data ok"
+	if len(*data.Events) == 0 {
+		response.Status = "empty"
+		response.Message = "No results"
+		pagination.SetCursor(p.Cursor)
+		pagination.SetDirection(p.Direction)
+		pagination.SetPerPage(p.PerPage)
+		pagination.SetSince(p.Since)
+		data.Paging = &pagination
+		data.Events = events
+	}
+
+	if err != nil {
+		response.Status = "failed"
+		response.Message = err.Error()
+	}
+	response.Data = data
+	render.JSON(w, r, response)
 }
 
 // GetInbox godoc
@@ -286,6 +325,21 @@ func (c *Controller) GetNotifications() http.HandlerFunc {
 	}
 }
 
+// StartSync returns a handler that fetches new events from the relays since
+// the newest stored note, saves them and refreshes the profiles of their
+// authors. It answers with a Response whose Message is the sync hash (the Unix
+// time of the sync); Status is "error" when saving events or profiles fails.
+// When the newest stored note is less than a minute old, no new events are
+// requested.
+//
+// @Summary      Sync notes from the relays
+// @Description  Fetches new events from the relays since the newest stored note and saves them, then refreshes the profiles of their authors. Message holds the sync hash (Unix time of the sync).
+// @Tags         notes
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  Response
+// @Failure      500  {string}  string    "error"
+// @Router       /api/sync [get]
 func (c *Controller) StartSync() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)

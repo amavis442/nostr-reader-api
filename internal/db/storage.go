@@ -447,6 +447,17 @@ type Options struct {
 	Renew    bool
 }
 
+// feedFilter returns the WHERE clause and its arguments that select the notes
+// of the feed described by options. The bookmark feed only checks the
+// bookmarked flag, so bookmarked notes of followed authors are included too.
+// The other feeds select on both followed and bookmarked.
+func feedFilter(options Options) (string, []any) {
+	if options.BookMark {
+		return "bookmarked = ?", []any{true}
+	}
+	return "followed = ? AND bookmarked = ?", []any{options.Follow, false}
+}
+
 func (st *Storage) GetCaughtUpAt(ctx context.Context, feedContext string) (int64, error) {
 	var watermark Watermark
 	result := st.GormDB.WithContext(ctx).Where("context = ?", feedContext).First(&watermark)
@@ -464,9 +475,10 @@ func (st *Storage) GetCaughtUpAt(ctx context.Context, feedContext string) (int64
 
 func (st *Storage) SetCaughtUpAt(ctx context.Context, feedContext string, options Options) error {
 	var maxAt int64
+	feedQuery, feedArgs := feedFilter(options)
 	st.GormDB.WithContext(ctx).Model(&NotesAndProfiles{}).
 		Select("COALESCE(MAX(event_created_at), 0)").
-		Where("followed = ? AND bookmarked = ?", options.Follow, options.BookMark).
+		Where(feedQuery, feedArgs...).
 		Scan(&maxAt)
 
 	watermark := Watermark{
@@ -487,10 +499,11 @@ func (st *Storage) GetNewNotesCount(ctx context.Context, feedContext string, opt
 		return 0, err
 	}
 	var count int
+	feedQuery, feedArgs := feedFilter(options)
 	tx := st.GormDB.WithContext(ctx).Model(&NotesAndProfiles{}).
 		Select(`COUNT(id)`).
 		Where("event_created_at > ?", caughtUpAt).
-		Where("followed = ? AND bookmarked = ?", options.Follow, options.BookMark).
+		Where(feedQuery, feedArgs...).
 		Find(&count)
 
 	if tx.Error != nil {
@@ -561,7 +574,8 @@ func (st *Storage) GetNotes(ctx context.Context, context string, p *Pagination, 
 	}
 	slog.Info("State is: ", "state", state)
 
-	tx := st.session().Where("followed = ? and bookmarked = ?", options.Follow, options.BookMark)
+	feedQuery, feedArgs := feedFilter(options)
+	tx := st.session().Where(feedQuery, feedArgs...)
 
 	switch state {
 	case stateName[StateInit], stateName[StateRefresh]:
@@ -600,7 +614,7 @@ func (st *Storage) GetNotes(ctx context.Context, context string, p *Pagination, 
 		if !partialPage || state == stateName[StatePrev] {
 			var count int64
 			st.session().Model(&NotesAndProfiles{}).
-				Where("followed = ? AND bookmarked = ?", options.Follow, options.BookMark).
+				Where(feedQuery, feedArgs...).
 				Where("event_created_at > ?", maxTS).
 				Limit(1).Count(&count)
 			p.HasNext = count > 0
@@ -609,7 +623,7 @@ func (st *Storage) GetNotes(ctx context.Context, context string, p *Pagination, 
 		if !partialPage || state != stateName[StatePrev] {
 			var count int64
 			st.session().Model(&NotesAndProfiles{}).
-				Where("followed = ? AND bookmarked = ?", options.Follow, options.BookMark).
+				Where(feedQuery, feedArgs...).
 				Where("event_created_at < ?", minTS).
 				Limit(1).Count(&count)
 			p.HasPrev = count > 0
