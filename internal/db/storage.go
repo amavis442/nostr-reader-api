@@ -122,12 +122,20 @@ func (st *Storage) Clean(ctx context.Context) error {
 	return nil
 }
 
+// ErrNoEvent is returned when an Event without a nostr event is passed to be
+// saved.
+var ErrNoEvent = errors.New("no nostr event to save")
+
 // SaveProfile parses the profile metadata in ev's content and creates or
 // updates the profile of ev's author. When the profile already existed, the
 // author's notes are linked to it. Authors whose picture comes from
 // randomuser.me are blocked. It returns an error when the content is not valid
-// JSON or a query fails.
+// JSON or a query fails, and ErrNoEvent when ev holds no nostr event.
 func (st *Storage) SaveProfile(ctx context.Context, ev *Event) error {
+	if ev == nil || ev.Event == nil {
+		return ErrNoEvent
+	}
+
 	var data Profile
 	content := ev.Event.Content
 	err := json.Unmarshal([]byte(content), &data)
