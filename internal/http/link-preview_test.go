@@ -7,8 +7,8 @@ import (
 
 func TestHandleURL(t *testing.T) {
 	url := "http://test.com?param1=hallo&param2=world"
-	parsedUrl, err := HandleURL(url)
-	if err == nil && parsedUrl != url {
+	parsedURL, err := HandleURL(url)
+	if err == nil && parsedURL != url {
 		t.Log("url should be http://test.com?param1=hallo&param2=world")
 		t.Fail()
 	}

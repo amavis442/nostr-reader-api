@@ -191,7 +191,7 @@ func run() int {
 		}
 	}()
 
-	var httpServer http.HttpServer
+	var httpServer http.HTTPServer
 	httpServer.DevMode = devMode
 	httpServer.Server = cfg.Server
 	httpServer.Database = &st
@@ -223,16 +223,16 @@ func intervalTask(wg *sync.WaitGroup, ctx context.Context, st *db.Storage, nostr
 	filter := nostrWrapper.GetEventData(createdAt, false)
 	evs := nostrWrapper.GetEvents(ctx, filter)
 
-	_, missingEventIds, err := st.SaveEvents(ctx, evs, maxAgeDays) // notes older than maxAgeDays are ignored
+	_, missingEventIDs, err := st.SaveEvents(ctx, evs, maxAgeDays) // notes older than maxAgeDays are ignored
 	if err != nil {
 		slog.Error(err.Error())
 	}
 
-	if len(missingEventIds) > 0 {
+	if len(missingEventIDs) > 0 {
 		slog.Info("Sniping missing events...........")
 		// need to try to get them
 		filter = nostr.Filter{
-			IDs: missingEventIds,
+			IDs: missingEventIDs,
 		}
 		evs := nostrWrapper.GetEvents(ctx, filter)
 

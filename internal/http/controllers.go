@@ -36,16 +36,16 @@ type Pubkey struct {
 }
 
 type BookMark struct {
-	EventId string `json:"event_id"`
+	EventID string `json:"event_id"`
 }
 
 type Msg struct {
-	Msg      string `json:"msg"`
-	Event_id string `json:"event_id"` // If it is a reply
+	Msg     string `json:"msg"`
+	EventID string `json:"event_id"` // If it is a reply
 }
 
-type Url struct {
-	Url string `json:"url"`
+type URL struct {
+	URL string `json:"url"`
 }
 
 /**
@@ -91,7 +91,7 @@ type ResponseRelay struct {
 	Relays []db.Relay `json:"relays"`
 }
 
-func (c *Controller) parseUrlParams(r *http.Request) PageRequest {
+func (c *Controller) parseURLParams(r *http.Request) PageRequest {
 	var err error
 	var p PageRequest
 	cursor := r.URL.Query().Get("cursor")
@@ -100,8 +100,8 @@ func (c *Controller) parseUrlParams(r *http.Request) PageRequest {
 	direction := r.URL.Query().Get("direction")
 	p.Direction = direction
 
-	per_page := r.URL.Query().Get("per_page")
-	perpage, _ := strconv.ParseUint(per_page, 10, 64)
+	perPage := r.URL.Query().Get("per_page")
+	perpage, _ := strconv.ParseUint(perPage, 10, 64)
 	p.PerPage = uint(perpage)
 
 	renew := r.URL.Query().Get("renew")
@@ -145,7 +145,7 @@ func (c *Controller) GetNotes() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		p := c.parseUrlParams(r)
+		p := c.parseURLParams(r)
 
 		var options db.Options
 		switch p.Context {
@@ -191,7 +191,7 @@ func (c *Controller) GetBookMarked() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		p := c.parseUrlParams(r)
+		p := c.parseURLParams(r)
 		options := db.Options{Follow: false, BookMark: true, Renew: p.Renew}
 
 		c.renderNotes(ctx, w, r, p, "bookmark", options)
@@ -261,7 +261,7 @@ func (c *Controller) GetInbox() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		p := c.parseUrlParams(r)
+		p := c.parseURLParams(r)
 
 		pagination := db.Pagination{}
 		pagination.SetCursor(p.Cursor)
@@ -305,7 +305,7 @@ func (c *Controller) GetNotifications() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		p := c.parseUrlParams(r)
+		p := c.parseURLParams(r)
 
 		pagination := db.Pagination{}
 		pagination.SetCursor(p.Cursor)
@@ -657,7 +657,7 @@ func (c *Controller) AddBookMark() http.HandlerFunc {
 		w.Header().Set("Access-Control-Allow-Origin", "*") // for CORS
 		w.WriteHeader(http.StatusOK)
 
-		err = c.Db.CreateBookMark(ctx, j.EventId)
+		err = c.Db.CreateBookMark(ctx, j.EventID)
 
 		response := &Response{}
 		response.Status = "ok"
@@ -667,7 +667,7 @@ func (c *Controller) AddBookMark() http.HandlerFunc {
 			response.Message = err.Error()
 		}
 
-		response.Data = j.EventId
+		response.Data = j.EventID
 
 		err = json.NewEncoder(w).Encode(response)
 		if err != nil {
@@ -707,7 +707,7 @@ func (c *Controller) RemoveBookMark() http.HandlerFunc {
 		w.Header().Set("Access-Control-Allow-Origin", "*") // for CORS
 		w.WriteHeader(http.StatusOK)
 
-		err = c.Db.RemoveBookMark(ctx, j.EventId)
+		err = c.Db.RemoveBookMark(ctx, j.EventID)
 
 		response := &Response{}
 		response.Status = "ok"
@@ -720,7 +720,7 @@ func (c *Controller) RemoveBookMark() http.HandlerFunc {
 			response.Message = err.Error()
 		}
 
-		response.Data = j.EventId
+		response.Data = j.EventID
 
 		err = json.NewEncoder(w).Encode(response)
 		if err != nil {
@@ -816,8 +816,8 @@ func (c *Controller) RemoveRelay() http.HandlerFunc {
 
 		response := &Response{}
 		response.Status = "ok"
-		response.Message = "Remove relay: " + j.Url
-		err = c.Db.RemoveRelay(ctx, j.Url)
+		response.Message = "Remove relay: " + j.URL
+		err = c.Db.RemoveRelay(ctx, j.URL)
 		if err != nil {
 			response.Status = "error"
 			response.Message = err.Error()
@@ -1075,7 +1075,7 @@ func (c *Controller) PreviewLink() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
-		var url Url
+		var url URL
 		err := json.NewDecoder(r.Body).Decode(&url)
 		if err != nil {
 			panic(err)
@@ -1083,7 +1083,7 @@ func (c *Controller) PreviewLink() http.HandlerFunc {
 
 		w.WriteHeader(http.StatusOK)
 
-		t := strings.TrimSpace(url.Url)
+		t := strings.TrimSpace(url.URL)
 		s := strings.Split(t, "\n")
 
 		result, _ := URLPreview(ctx, s[0])
@@ -1128,15 +1128,15 @@ func (c *Controller) Publish() http.HandlerFunc {
 		log.Println("Msg to publish: ", msg.Msg)
 		var postEv db.Event
 
-		if msg.Event_id == "" {
+		if msg.EventID == "" {
 			postEv, err = c.Nostr.DoPost(msg.Msg)
 			if err != nil {
 				slog.Warn("something went wrong creating post for broadcasting", "error", err.Error())
 			}
 		}
 
-		if msg.Event_id != "" {
-			replyEv, err := c.Db.FindRawEvent(ctx, msg.Event_id)
+		if msg.EventID != "" {
+			replyEv, err := c.Db.FindRawEvent(ctx, msg.EventID)
 			if err != nil {
 				slog.Warn(logger.GetCallerInfo(1)+" Something went wrong", "error", err.Error())
 			}

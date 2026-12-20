@@ -25,7 +25,7 @@ type ServerConfig struct {
 	AllowedOrigins []string `json:"allowed_origins"`
 }
 
-type HttpServer struct {
+type HTTPServer struct {
 	DevMode    bool
 	Server     *ServerConfig
 	Database   *db.Storage
@@ -36,7 +36,7 @@ type HttpServer struct {
 
 // Routes builds the router with all API routes for c and stores it in
 // s.Router. port is used for the Swagger UI's doc.json URL.
-func (s *HttpServer) Routes(c *Controller, port string) {
+func (s *HTTPServer) Routes(c *Controller, port string) {
 	s.Router = routes(c, port, s.Server)
 }
 
@@ -59,7 +59,7 @@ func (s *HttpServer) Routes(c *Controller, port string) {
 // note age, sets up the routes and serves the API on the configured port
 // (8080 when none is set). It blocks while serving and exits the process when
 // the server cannot be started.
-func (s *HttpServer) Start() {
+func (s *HTTPServer) Start() {
 	var c Controller
 	c.Pubkey = s.Nostr.Cfg.PubKey
 	c.Db = s.Database

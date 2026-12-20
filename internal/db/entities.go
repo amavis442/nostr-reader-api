@@ -21,7 +21,7 @@ type Event struct {
 	Garbage  bool              `json:"garbage"`
 	Children map[string]*Event `json:"children"`
 	Tree     int64             `json:"tree"`
-	RootId   string            `json:"-"`
+	RootID   string            `json:"-"`
 	Bookmark bool              `json:"bookmark"`
 	Content  string            `json:"content"`
 	Refs     Refs              `json:"refs"`
@@ -30,7 +30,7 @@ type Event struct {
 
 type Relay struct {
 	ID        uint      `json:"-"`
-	Url       string    `gorm:"not null; unique; index,type:btree;type:varchar(255)" json:"url"`
+	URL       string    `gorm:"not null; unique; index,type:btree;type:varchar(255)" json:"url"`
 	Read      bool      `gorm:"default: false;" json:"read"`
 	Write     bool      `gorm:"default: false;" json:"write"`
 	Search    bool      `gorm:"default: false;" json:"search"`
@@ -48,7 +48,7 @@ func (entity *Relay) BeforeUpdate(tx *gorm.DB) error {
 type Note struct {
 	ID             uint           `gorm:"primaryKey" json:"-" db:"id"`
 	UID            uuid.UUID      `gorm:"type:uuid;" db:"uid"`
-	EventId        string         `gorm:"type:text;not null; unique; index;" json:"event_id" db:"event_id"`
+	EventID        string         `gorm:"type:text;not null; unique; index;" json:"event_id" db:"event_id"`
 	Pubkey         string         `gorm:"type:varchar(100);index,type:btree;not null;" json:"pubkey" db:"pubkey"`
 	Kind           int            `gorm:"type:int;not null;index;" json:"kind" db:"kind"`
 	EventCreatedAt int64          `gorm:"type:bigint; not null" json:"event_created_at" db:"event_created_at"`
@@ -184,9 +184,9 @@ func (entity *Watermark) BeforeUpdate(tx *gorm.DB) error {
 
 type Tree struct {
 	ID           uint      `gorm:"primaryKey" json:"-"`
-	EventId      string    `gorm:"type:varchar(100);index,type:btree;not null;unique;" json:"event_id"`
-	RootEventId  string    `gorm:"type:varchar(100);index,type:btree;not null;" json:"root_event_id"`
-	ReplyEventId string    `gorm:"type:varchar(100);index,type:btree;not null;" json:"reply_event_id"`
+	EventID      string    `gorm:"type:varchar(100);index,type:btree;not null;unique;" json:"event_id"`
+	RootEventID  string    `gorm:"type:varchar(100);index,type:btree;not null;" json:"root_event_id"`
+	ReplyEventID string    `gorm:"type:varchar(100);index,type:btree;not null;" json:"reply_event_id"`
 	CreatedAt    time.Time `gorm:"type:timestamp;default:current_timestamp" json:"-"`
 	UpdatedAt    time.Time `gorm:"type:timestamp;default:null" json:"-"`
 }
@@ -200,7 +200,7 @@ func (entity *Tree) BeforeUpdate(tx *gorm.DB) error {
 
 type Bookmark struct {
 	ID        uint      `gorm:"primaryKey" json:"-"`
-	EventId   string    `gorm:"index;not null;unique;type:varchar(100)" json:"event_id"`
+	EventID   string    `gorm:"index;not null;unique;type:varchar(100)" json:"event_id"`
 	NoteID    *uint     `gorm:"type:bigint;index,type:btree;not null;unique;" json:"-"`
 	CreatedAt time.Time `gorm:"default:current_timestamp" json:"-"`
 	UpdatedAt time.Time `gorm:"default:null" json:"-"`
@@ -246,8 +246,8 @@ type Reaction struct {
 	Pubkey        string    `gorm:"index:idx_vote_tables_pubkey_target;unique;not null" json:"pubkey"`
 	Content       string    `gorm:"not null"  json:"content"`
 	CurrentVote   Vote      `gorm:"type:vote;not null"  json:"vote"`
-	TargetEventId string    `gorm:"index:idx_vote_tables_pubkey_target;unique;not null" json:"target_event_id"`
-	FromEventId   string    `gorm:"index;not null"  json:"from_event_id"`
+	TargetEventID string    `gorm:"index:idx_vote_tables_pubkey_target;unique;not null" json:"target_event_id"`
+	FromEventID   string    `gorm:"index;not null"  json:"from_event_id"`
 	NoteID        uint      `gorm:"type:bigint;index,type:btree;not null;" json:"-"`
 	CreatedAt     time.Time `gorm:"default:current_timestamp" json:"-"`
 	UpdatedAt     time.Time `gorm:"default:null" json:"-"`

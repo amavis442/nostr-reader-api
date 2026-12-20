@@ -221,9 +221,9 @@ func (st *Storage) SaveProfiles(ctx context.Context, evs []*Event) error {
 // maxAgeDays are skipped. It returns the authors of the saved notes and the
 // ids of the root and reply notes that are referred to but not stored yet. It
 // stops at the first error.
-func (st *Storage) SaveEvents(ctx context.Context, evs []*Event, maxAgeDays int) (pubkeys []string, missingEventIds []string, err error) {
+func (st *Storage) SaveEvents(ctx context.Context, evs []*Event, maxAgeDays int) (pubkeys []string, missingEventIDs []string, err error) {
 	pubkeys = make([]string, 0)
-	missingEventIds = make([]string, 0)
+	missingEventIDs = make([]string, 0)
 	past := time.Now().AddDate(0, 0, -maxAgeDays)
 
 	for _, ev := range evs {
@@ -246,25 +246,25 @@ func (st *Storage) SaveEvents(ctx context.Context, evs []*Event, maxAgeDays int)
 				return nil, nil, err
 			}
 			pubkeys = append(pubkeys, note.Pubkey)
-			missingEventIds = append(missingEventIds, missing...)
+			missingEventIDs = append(missingEventIDs, missing...)
 		}
 
 		// votes
 		if ev.Event.Kind == 7 && len(etags) > 0 {
 			t := ev.Event.Tags.GetFirst([]string{"e"})
 			if t != nil {
-				targetEventId := t.Value()
+				targetEventID := t.Value()
 
 				var result Note
-				st.GormDB.WithContext(ctx).Where("event_id = ?", targetEventId).Find(&result) // only add votes for existing
+				st.GormDB.WithContext(ctx).Where("event_id = ?", targetEventID).Find(&result) // only add votes for existing
 
 				if result.ID > 0 {
-					st.SaveReaction(ctx, ev.Event, targetEventId, result.ID)
+					st.SaveReaction(ctx, ev.Event, targetEventID, result.ID)
 				}
 			}
 		}
 	}
-	return pubkeys, missingEventIds, nil
+	return pubkeys, missingEventIDs, nil
 }
 
 // SaveNote cleans the content of event (HTML stripped, entities decoded),
@@ -284,7 +284,7 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 	ptagsNum := len(ptags)
 	etagsNum := len(etags)
 
-	tagJson, err := json.Marshal(ev.Tags)
+	tagJSON, err := json.Marshal(ev.Tags)
 	if err != nil {
 		slog.Warn(logger.GetCallerInfo(1), "error", err.Error())
 	}
@@ -345,14 +345,14 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 
 	newUUID, _ := uuid.NewV7()
 	note := Note{}
-	note.EventId = ev.ID
+	note.EventID = ev.ID
 	note.UID = newUUID
 	note.Pubkey = ev.PubKey
 	note.Kind = ev.Kind
 	note.EventCreatedAt = ev.CreatedAt.Time().Unix()
 	note.Content = ev.Content
 	note.ContentHash = fingerprint
-	note.TagsFull = string(tagJson)
+	note.TagsFull = string(tagJSON)
 	note.Sig = ev.Sig
 	note.Ptags = ptags
 	note.Etags = etags
@@ -394,7 +394,7 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 	}
 
 	if note.ID > 0 && len(tree.RootTag) > 0 {
-		treeData := Tree{EventId: ev.ID, RootEventId: tree.RootTag, ReplyEventId: tree.ReplyTag}
+		treeData := Tree{EventID: ev.ID, RootEventID: tree.RootTag, ReplyEventID: tree.ReplyTag}
 		err = st.GormDB.Model(&Tree{}).WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&treeData).Error
 		if err != nil {
 			slog.Error(logger.GetCallerInfo(1), "error", err.Error())
@@ -410,7 +410,7 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 
 		// Check if we already have the root Note
 		var searchNoteRootNote Note
-		err = st.GormDB.Model(&Note{}).Where(&Note{EventId: tree.RootTag}).Find(&searchNoteRootNote).Error
+		err = st.GormDB.Model(&Note{}).Where(&Note{EventID: tree.RootTag}).Find(&searchNoteRootNote).Error
 		if err != nil {
 			slog.Error(logger.GetCallerInfo(1), "error", err.Error())
 			return Note{}, nil, err
@@ -422,7 +422,7 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 		// Same goes for reply which is replied to
 		if len(tree.ReplyTag) > 0 {
 			var searchNoteReplyNote Note
-			err = st.GormDB.Model(&Note{}).Where(&Note{EventId: tree.ReplyTag}).Find(&searchNoteReplyNote).Error
+			err = st.GormDB.Model(&Note{}).Where(&Note{EventID: tree.ReplyTag}).Find(&searchNoteReplyNote).Error
 			if err != nil {
 				slog.Error(logger.GetCallerInfo(1), "error", err.Error())
 				return Note{}, nil, err
@@ -450,17 +450,17 @@ func (st *Storage) mergeNoteUrls(ctx context.Context, contentHash string, urls [
 		Update("urls", gorm.Expr("ARRAY(SELECT DISTINCT unnest(urls || ?::text[]))", pq.Array(urls))).Error
 }
 
-// SaveReaction stores ev as a reaction to the note with id notesId: a dislike
+// SaveReaction stores ev as a reaction to the note with id notesID: a dislike
 // when the content is "-", otherwise a like. A reaction that already exists is
 // ignored; query errors are logged.
-func (st *Storage) SaveReaction(ctx context.Context, ev *nostr.Event, targetEventId string, notesId uint) {
+func (st *Storage) SaveReaction(ctx context.Context, ev *nostr.Event, targetEventID string, notesID uint) {
 	vote := Reaction{
 		Pubkey:        ev.PubKey,
 		Content:       ev.Content,
 		CurrentVote:   Like,
-		TargetEventId: targetEventId,
-		FromEventId:   ev.ID,
-		NoteID:        notesId,
+		TargetEventID: targetEventID,
+		FromEventID:   ev.ID,
+		NoteID:        notesID,
 	}
 	if ev.Content == "-" {
 		vote.CurrentVote = Dislike
@@ -553,7 +553,7 @@ func (st *Storage) GetNewNotesCount(ctx context.Context, feedContext string, opt
 type NotesAndProfiles struct {
 	ID             uint64          `gorm:"type:bigint"`
 	NoteUUID       uuid.UUID       `gorm:"type:uuid"`
-	EventId        string          `gorm:"type:text"`
+	EventID        string          `gorm:"type:text"`
 	Pubkey         string          `gorm:"type:varchar(100)"`
 	Kind           int             `gorm:"type:int"`
 	EventCreatedAt nostr.Timestamp `gorm:"type:bigint"`
@@ -761,7 +761,7 @@ func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Even
 		}
 	}
 
-	var root_tags []string
+	var rootTags []string
 	for _, row := range notes {
 		// var etags []string
 		var ev *nostr.Event
@@ -771,10 +771,10 @@ func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Even
 		}
 		_, _, _, _, tree, _ := tag.ProcessTags(ev, st.Pubkey)
 
-		root_tags = append(root_tags, tree.RootTag)
+		rootTags = append(rootTags, tree.RootTag)
 	}
 	var rows []NotesAndProfiles
-	err := st.session().Model(&NotesAndProfiles{}).Where("event_id IN (?)", root_tags).Find(&rows).Error
+	err := st.session().Model(&NotesAndProfiles{}).Where("event_id IN (?)", rootTags).Find(&rows).Error
 	if err != nil {
 		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
 		return nil, nil
@@ -813,7 +813,7 @@ func (st *Storage) procesEventRows(rows *[]NotesAndProfiles) (map[string]Event, 
 		var note Event
 		note.Event = &nostr.Event{}
 		note.Profile = Profile{}
-		note.Event.ID = item.EventId
+		note.Event.ID = item.EventID
 		if _, ok := eventMap[note.Event.ID]; ok {
 			continue
 		}
@@ -825,7 +825,7 @@ func (st *Storage) procesEventRows(rows *[]NotesAndProfiles) (map[string]Event, 
 		note.Event.Sig = item.Sig
 		note.Event.CreatedAt = item.EventCreatedAt
 
-		note.RootId = note.Event.ID
+		note.RootID = note.Event.ID
 		note.Tree = 1
 
 		if item.ProfileUUID.String() != "" {
@@ -944,16 +944,16 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 		// Where("seens.event_id IS NULL").
 		Where("notes.garbage = false")
 
-	eventIds := make([]string, 0, len(eventMap))
+	eventIDs := make([]string, 0, len(eventMap))
 	for k := range eventMap {
-		eventIds = append(eventIds, k)
+		eventIDs = append(eventIDs, k)
 	}
 
-	if len(eventIds) < 1 {
+	if len(eventIDs) < 1 {
 		return nil
 	}
 
-	tx = tx.Where("trees.root_event_id IN ?", eventIds)
+	tx = tx.Where("trees.root_event_id IN ?", eventIDs)
 
 	treeRows, err := tx.Rows()
 	if err != nil {
@@ -967,8 +967,8 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 	for treeRows.Next() {
 		var childEvent Event
 		var id int
-		var root_event_id string
-		var reply_event_id sql.NullString
+		var rootEventID string
+		var replyEventID sql.NullString
 		var name NullString
 		var about NullString
 		var picture NullString
@@ -981,7 +981,7 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 		var bookmarked bool
 		childEvent.Event = &nostr.Event{}
 
-		if err := treeRows.Scan(&root_event_id, &reply_event_id, &id,
+		if err := treeRows.Scan(&rootEventID, &replyEventID, &id,
 			&childEvent.Event.ID, &childEvent.Event.PubKey, &childEvent.Event.Kind, &childEvent.Event.CreatedAt, &childEvent.Event.Content, &childEvent.Event.Tags, &childEvent.Event.Sig,
 			pq.Array(&childEvent.Etags), pq.Array(&childEvent.Ptags), &name, &about, &picture,
 			&website, &nip05, &lud16, &displayname, &followed, &bookmarked); err != nil {
@@ -989,7 +989,7 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 		}
 
 		childEvent.Tree = 2
-		childEvent.RootId = root_event_id
+		childEvent.RootID = rootEventID
 		childEvent.Profile = Profile{}
 		childEvent.Profile.Pubkey = childEvent.Event.PubKey
 		if name.Valid {
@@ -1028,17 +1028,17 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 		*/
 		childEvent.Content = st.parseReferences(&childEvent)
 
-		if item, ok := eventMap[root_event_id]; ok {
-			if reply_event_id.Valid {
-				if reply_event_id.String == "" {
+		if item, ok := eventMap[rootEventID]; ok {
+			if replyEventID.Valid {
+				if replyEventID.String == "" {
 					childEvent.Tree = 1
 					childEvent.Children = make(map[string]*Event, 0)
 					item.Children[childEvent.Event.ID] = &childEvent
 					// eventMap[root_event_id] = item
 				}
-				if reply_event_id.String != "" {
+				if replyEventID.String != "" {
 					// fmt.Println("Child [", childEvent.Event.ID, "] :: replied to ["+reply_event_id.String+"] "+childEvent.Event.Content)
-					walk(&item, childEvent, reply_event_id.String, 1)
+					walk(&item, childEvent, replyEventID.String, 1)
 				}
 			}
 		}
@@ -1046,12 +1046,12 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 	return treeRows.Err()
 }
 
-func walk(parent *Event, payload Event, reply_event_id string, level int64) bool {
+func walk(parent *Event, payload Event, replyEventID string, level int64) bool {
 	if level > 8 {
 		return false
 	}
 
-	if parent.Event.ID == reply_event_id {
+	if parent.Event.ID == replyEventID {
 		// fmt.Println("Found parent:: [", parent.Event.ID, "] :: ", parent.Event.Content)
 		payload.Tree = level
 		if parent.Children == nil {
@@ -1063,7 +1063,7 @@ func walk(parent *Event, payload Event, reply_event_id string, level int64) bool
 
 	if len(parent.Children) > 0 {
 		for _, Node := range parent.Children {
-			if ok := walk(Node, payload, reply_event_id, level+1); ok {
+			if ok := walk(Node, payload, replyEventID, level+1); ok {
 				return true
 			}
 		}
@@ -1153,7 +1153,7 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 		log.Printf("FindEvent() -> Query:: 502 query error: %v\n", err)
 	}
 	event.Tree = 1
-	event.RootId = event.Event.ID
+	event.RootID = event.Event.ID
 	event.Children = make(map[string]*Event, 0)
 
 	treeQry := `SELECT t.root_event_id, t.reply_event_id,
@@ -1180,8 +1180,8 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 	for treeRows.Next() {
 		var childEvent Event
 		var id int
-		var root_event_id string
-		var reply_event_id sql.NullString
+		var rootEventID string
+		var replyEventID sql.NullString
 		var name sql.NullString
 		var about sql.NullString
 		var picture sql.NullString
@@ -1195,7 +1195,7 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 
 		childEvent.Event = &nostr.Event{}
 
-		if err := treeRows.Scan(&root_event_id, &reply_event_id, &id,
+		if err := treeRows.Scan(&rootEventID, &replyEventID, &id,
 			&childEvent.Event.ID, &childEvent.Event.PubKey, &childEvent.Event.Kind, &childEvent.Event.CreatedAt, &childEvent.Event.Content, &childEvent.Event.Tags, &childEvent.Event.Sig,
 			pq.Array(&childEvent.Etags), pq.Array(&childEvent.Ptags), &name, &about, &picture,
 			&website, &nip05, &lud16, &displayname, &followed, &bookmarked); err != nil {
@@ -1203,7 +1203,7 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 			panic(err)
 		}
 
-		childEvent.RootId = event.Event.ID
+		childEvent.RootID = event.Event.ID
 		childEvent.Tree = 2
 		childEvent.Children = make(map[string]*Event, 0)
 
@@ -1345,7 +1345,7 @@ func (st *Storage) CreateBookMark(ctx context.Context, eventID string) error {
 	var note Note
 	st.GormDB.WithContext(ctx).Where("event_id = ?", eventID).Find(&note)
 
-	bookmark := Bookmark{EventId: eventID, NoteID: &note.ID}
+	bookmark := Bookmark{EventID: eventID, NoteID: &note.ID}
 	err := st.GormDB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&bookmark).Error
 	if err != nil {
 		log.Println("CreateBookMark() -> Query:: ", err)

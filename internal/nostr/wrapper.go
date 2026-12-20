@@ -30,9 +30,9 @@ type WrapperConfig struct {
 	Filter     []string
 }
 
-type RelayUrl string
+type RelayURL string
 
-var KeyUrl RelayUrl = "relayUrl"
+var KeyUrl RelayURL = "relayUrl"
 
 type Wrapper struct {
 	Cfg WrapperConfig
@@ -56,7 +56,7 @@ func (wrapper *Wrapper) GetConfig() *WrapperConfig {
 // on https://github.com/mattn/algia/blob/main/main.go.
 func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Context, *nostr.Relay) bool) {
 	var wg sync.WaitGroup
-	for relayUrl, v := range wrapper.Cfg.Relays {
+	for relayURL, v := range wrapper.Cfg.Relays {
 		if r.Write && !v.Write {
 			continue
 		}
@@ -84,7 +84,7 @@ func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Conte
 			if err := relay.Close(); err != nil {
 				slog.Debug("cannot close relay connection", "relay", relayUrl, "error", err.Error())
 			}
-		}(&wg, relayUrl, v)
+		}(&wg, relayURL, v)
 	}
 	wg.Wait()
 }
@@ -475,6 +475,6 @@ func (wrapper *Wrapper) UpdateRelays(relays []db.Relay) {
 	wrapper.Cfg.Relays = make(map[string]db.Relay, 0)
 
 	for _, relay := range relays {
-		wrapper.Cfg.Relays[relay.Url] = db.Relay{Read: relay.Read, Write: relay.Write, Search: relay.Search}
+		wrapper.Cfg.Relays[relay.URL] = db.Relay{Read: relay.Read, Write: relay.Write, Search: relay.Search}
 	}
 }

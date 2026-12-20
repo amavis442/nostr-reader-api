@@ -43,7 +43,7 @@ type HTMLMeta struct {
 	Videos      []string `json:"videos"`
 	MediaType   string   `json:"mediaType"`
 	ContentType string   `json:"contentType"`
-	Url         string   `json:"url"`
+	URL         string   `json:"url"`
 	Favicons    []string `json:"favicons"`
 }
 
@@ -164,7 +164,7 @@ func URLPreview(ctx context.Context, url string) (map[string]interface{}, error)
 		// do this now so it won't be forgotten
 		meta = Extract(resp.Body)
 	}
-	meta.Url = url
+	meta.URL = url
 	meta.ContentType = contentType
 
 	data := map[string]interface{}{"url": url, "data": meta, "status": "ok", "respcode": strconv.Itoa(resp.StatusCode), "error": ""}
