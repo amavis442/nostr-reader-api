@@ -34,3 +34,4 @@ log.txt
 *.db
 
 .codegraph
+.env
