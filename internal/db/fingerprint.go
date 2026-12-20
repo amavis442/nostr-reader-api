@@ -1,5 +1,3 @@
-// ABOUTME: Content fingerprints for note deduplication: a sha256 over the
-// ABOUTME: author and content, branch-aware for replies, plain for root notes.
 package db
 
 import (

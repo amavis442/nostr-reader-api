@@ -1,3 +1,6 @@
+// Package nostr wraps go-nostr: it fetches events and profiles from the
+// configured relays and signs and publishes notes, replies and profile
+// metadata.
 package nostr
 
 import (
@@ -34,21 +37,22 @@ type Wrapper struct {
 	Cfg WrapperConfig
 }
 
+// SetConfig replaces the wrapper's configuration with a copy of cfg.
 func (wrapper *Wrapper) SetConfig(cfg *WrapperConfig) {
 	wrapper.Cfg = *cfg
 }
 
+// GetConfig returns a pointer to the wrapper's configuration.
 func (wrapper *Wrapper) GetConfig() *WrapperConfig {
 	return &wrapper.Cfg
 }
 
-/*
- * Please see https://github.com/mattn/algia/blob/main/main.go for the code i shamelessly copied
- *
- * Fire off calls to relays for getting new posts, user metadata etc. Each relay is operated in it's own thread.
- * The f function is used to process to get data from the relays and return it for further processing.
- *
- */
+// Do connects to each configured relay that matches r in its own goroutine,
+// calls f with that relay and closes the connection, and returns when all
+// relays are done. With r.Write set it uses the write relays, otherwise the
+// read relays; with r.Search set only relays that also allow search. Relays
+// that cannot be reached are skipped. The return value of f is not used. Based
+// on https://github.com/mattn/algia/blob/main/main.go.
 func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Context, *nostr.Relay) bool) {
 	var wg sync.WaitGroup
 	for relayUrl, v := range wrapper.Cfg.Relays {
@@ -82,9 +86,9 @@ func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Conte
 	wg.Wait()
 }
 
-/*
- * Creates a new message
- */
+// DoPost returns a new text note (kind 1) with content, signed with the
+// configured private key. It does not publish the note; see BroadCast. It
+// returns an error when the key is invalid or signing fails.
 func (wrapper *Wrapper) DoPost(content string) (db.Event, error) {
 	var err error
 	ev := db.Event{}
@@ -105,9 +109,12 @@ func (wrapper *Wrapper) DoPost(content string) (db.Event, error) {
 	return ev, nil
 }
 
-/*
- * Creates a reply message
- */
+// DoReply returns a signed text note with content that replies to replyEv.
+// When replyEv has no e tags it becomes the root; otherwise the root e tag of
+// replyEv (or its first e tag, for clients that do not mark the root) is kept
+// as root and replyEv is added as reply. The p tags of replyEv and its author
+// are copied. It does not publish the reply and returns an error when replyEv
+// has no id or signing fails.
 func (wrapper *Wrapper) DoReply(content string, replyEv db.Event) (db.Event, error) {
 	if replyEv.Event.ID == "" {
 		log.Println("Reply::Wrong function call. needs event_id since it is a reply")
@@ -167,6 +174,9 @@ func (wrapper *Wrapper) DoReply(content string, replyEv db.Event) (db.Event, err
 	return ev, nil
 }
 
+// BroadCast publishes ev to every write relay. A relay that rejects the event
+// is replaced in the configuration by one with read and write switched off. It
+// returns false and an error when no relay accepted the event.
 func (wrapper *Wrapper) BroadCast(ctx context.Context, ev db.Event) (bool, error) {
 	var success atomic.Int64
 	wrapper.Do(ctx, db.Relay{Write: true}, func(ctx context.Context, relay *nostr.Relay) bool {
@@ -189,10 +199,9 @@ func (wrapper *Wrapper) BroadCast(ctx context.Context, ev db.Event) (bool, error
 	return true, nil
 }
 
-/**
- * Send a request over a websocket to get new events (notes) and make sure we only have 1 copy of that,
- * even when it is stored on many relays.
- */
+// GetEvents queries all read relays with filter, waiting at most 5 seconds,
+// and returns each event once, with Urls listing the relays it was found on.
+// Text notes with empty content are left out.
 func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*db.Event {
 	var m sync.Map
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -242,10 +251,11 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 	return evs
 }
 
-/**
- * Before we try to get events, first get the last timestamp so we do not query all the events all the time but only the lastests.
- * We do not want to spam the relays when we just synced, so wait 60 seconds before we accept a new sync
- */
+// GetEventData returns a filter for the event kinds this app stores, newer
+// than createdAt (the newest stored event), with a limit of 1000. A createdAt
+// below 1 is replaced by one minute ago. With withOffset set, it returns an
+// empty filter when createdAt is less than a minute ago, so the relays are not
+// asked again right after a sync.
 func (wrapper *Wrapper) GetEventData(createdAt int64, withOffset bool) nostr.Filter {
 	var createdAtOffset int64 = time.Now().Unix() - 60
 	if createdAt < 1 {
@@ -267,9 +277,9 @@ func (wrapper *Wrapper) GetEventData(createdAt int64, withOffset bool) nostr.Fil
 	return filter
 }
 
-/**
- * Get the metadata of a bunch of Pubkeys and store them.
- */
+// UpdateProfiles fetches the profile metadata events (kind 0) of pubkeys from
+// the read relays and returns each event once. It does not store them. It
+// returns nil when pubkeys is empty.
 func (wrapper *Wrapper) UpdateProfiles(ctx context.Context, pubkeys []string) []*db.Event {
 	if (len(pubkeys)) < 1 {
 		return nil
@@ -307,6 +317,9 @@ func (wrapper *Wrapper) UpdateProfiles(ctx context.Context, pubkeys []string) []
 	return evs
 }
 
+// SearchProfileByNpub fetches the profile metadata event (kind 0) of a pubkey
+// from the read relays. Despite its name, npub must be a hex pubkey. It
+// returns an empty Event and no error when no relay has one.
 func (wrapper *Wrapper) SearchProfileByNpub(ctx context.Context, npub string) (db.Event, error) {
 	filter := nostr.Filter{
 		Kinds:   []int{nostr.KindProfileMetadata},
@@ -338,6 +351,9 @@ func (wrapper *Wrapper) SearchProfileByNpub(ctx context.Context, npub string) (d
 	return db.Event{}, nil
 }
 
+// GetMetaData fetches the profile metadata event (kind 0) of the configured
+// pubkey from the read relays. It returns an empty Event and no error when no
+// relay has one.
 func (wrapper *Wrapper) GetMetaData(ctx context.Context) (db.Event, error) {
 	pubkey := wrapper.Cfg.PubKey
 
@@ -382,6 +398,9 @@ type NostrProfile struct {
 	DisplayName string
 }
 
+// DoPublishMetaData signs user's profile as a metadata event (kind 0) and
+// publishes it to the write relays. It returns an error when the key is
+// invalid, signing fails or no relay accepted the event.
 func (wrapper *Wrapper) DoPublishMetaData(ctx context.Context, user *db.Profile) error {
 	var err error
 	ev := nostr.Event{}
@@ -437,6 +456,8 @@ func (wrapper *Wrapper) DoPublishMetaData(ctx context.Context, user *db.Profile)
 	return nil
 }
 
+// UpdateRelays replaces the configured relays with relays, keyed by URL with
+// their read, write and search flags.
 func (wrapper *Wrapper) UpdateRelays(relays []db.Relay) {
 	wrapper.Cfg.Relays = make(map[string]db.Relay, 0)
 

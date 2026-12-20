@@ -43,9 +43,12 @@ func configDir() (string, error) {
 	}
 }
 
-/**
- * Get the content of config.json file
- */
+// LoadConfig reads nostr-reader/config.json from the user's config directory
+// (~/.config on macOS, os.UserConfigDir elsewhere), creating that directory
+// when it is missing. It derives the public key, nsec and npub from the
+// configured private key, which may be given as hex or as an nsec. It exits
+// the process when the file cannot be read or parsed, and when no private key
+// is set; it returns an error when an nsec cannot be decoded.
 func LoadConfig() (*Config, error) {
 	var cfg Config
 

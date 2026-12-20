@@ -38,6 +38,8 @@ type Relay struct {
 	UpdatedAt time.Time `gorm:"default:null" json:"-"`
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
+// the relay is updated.
 func (entity *Relay) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
@@ -65,12 +67,16 @@ type Note struct {
 	ProfileID      *uint          `gorm:"type:bigint;default null;" json:"profile_id,omitempty" db:"profile_id"`
 }
 
+// BeforeCreate is a GORM hook that gives a new note a UUIDv7 in its uid
+// column. It returns the error when no UUID can be generated.
 func (entity *Note) BeforeCreate(tx *gorm.DB) error {
 	newUUID, err := uuid.NewV7()
 	tx.Statement.SetColumn("uid", newUUID)
 	return err
 }
 
+// BeforeUpdate is a GORM hook that sets updated_at to the current time before
+// the note is updated.
 func (entity *Note) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt.Time = time.Now()
 	tx.Statement.SetColumn("updated_at", time.Now())
@@ -86,6 +92,8 @@ type Notification struct {
 	UpdatedAt time.Time `gorm:"default:null" json:"-"`
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
+// the notification is updated.
 func (entity *Notification) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
@@ -111,6 +119,8 @@ type Profile struct {
 	//Notes       []Note         `gorm:"foreignKey:ProfileID;references:ID"`
 }
 
+// BeforeCreate is a GORM hook that gives a new profile a UUIDv7 in UID. It
+// returns the error when no UUID can be generated.
 func (profile *Profile) BeforeCreate(tx *gorm.DB) (err error) {
 	newUUID, err := uuid.NewV7()
 	profile.UID = newUUID
@@ -118,6 +128,8 @@ func (profile *Profile) BeforeCreate(tx *gorm.DB) (err error) {
 	return
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt.Time to the current time
+// before the profile is updated. It leaves UpdatedAt.Valid unchanged.
 func (profile *Profile) BeforeUpdate(tx *gorm.DB) (err error) {
 	profile.UpdatedAt.Time = time.Now()
 	//tx.Statement.SetColumn("updated_at", time.Now())
@@ -136,6 +148,8 @@ type Block struct {
 	UpdatedAt time.Time `gorm:"type:timestamp;default:null" json:"-"`
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
+// the block is updated.
 func (entity *Block) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
@@ -148,6 +162,8 @@ type Follow struct {
 	UpdatedAt time.Time `gorm:"type:timestamp;default:null" json:"-"`
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
+// the follow is updated.
 func (entity *Follow) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
@@ -159,6 +175,8 @@ type Watermark struct {
 	UpdatedAt      time.Time `gorm:"type:TIMESTAMPTZ;default:current_timestamp" json:"-"`
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
+// the watermark is updated.
 func (entity *Watermark) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
@@ -173,6 +191,8 @@ type Tree struct {
 	UpdatedAt    time.Time `gorm:"type:timestamp;default:null" json:"-"`
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
+// the tree is updated.
 func (entity *Tree) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
@@ -186,6 +206,8 @@ type Bookmark struct {
 	UpdatedAt time.Time `gorm:"default:null" json:"-"`
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
+// the bookmark is updated.
 func (entity *Bookmark) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
@@ -198,6 +220,8 @@ const (
 	Dislike Vote = "dislike"
 )
 
+// Scan implements sql.Scanner. It reads a vote from a []byte or string
+// column, reads NULL as "", and returns an error for any other type.
 func (p *Vote) Scan(value interface{}) error {
 	switch v := value.(type) {
 	case []byte:
@@ -212,6 +236,7 @@ func (p *Vote) Scan(value interface{}) error {
 	return nil
 }
 
+// Value implements driver.Valuer and stores the vote as its string.
 func (p Vote) Value() (driver.Value, error) {
 	return string(p), nil
 }
@@ -228,6 +253,8 @@ type Reaction struct {
 	UpdatedAt     time.Time `gorm:"default:null" json:"-"`
 }
 
+// BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
+// the reaction is updated.
 func (entity *Reaction) BeforeUpdate(tx *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil

@@ -50,6 +50,8 @@ type Storage struct {
 	DbConfig *DbConfig
 }
 
+// SetEnvironment sets the environment name; with "devel" the SQL queries are
+// logged.
 func (st *Storage) SetEnvironment(env string) {
 	st.Env = env
 }
@@ -63,9 +65,8 @@ func (st *Storage) session() *gorm.DB {
 	return st.GormDB
 }
 
-/**
- * Connect to postgresql database
- */
+// Connect opens a GORM connection to the PostgreSQL database in cfg and keeps
+// cfg for Clean. It returns the error from opening the connection.
 func (st *Storage) Connect(ctx context.Context, cfg *DbConfig) error {
 	var err error
 
@@ -87,6 +88,9 @@ func (st *Storage) Connect(ctx context.Context, cfg *DbConfig) error {
 	return err
 }
 
+// Clean deletes the notes, with their reactions and notifications, that were
+// stored more than DbConfig.Retention days ago, in one transaction. Errors are
+// logged; it always returns nil.
 func (st *Storage) Clean(ctx context.Context) error {
 	then := time.Now().AddDate(0, 0, -1*st.DbConfig.Retention)
 	past := fmt.Sprintf("%d-%d-%d 00:00:00\n",
@@ -118,6 +122,11 @@ func (st *Storage) Clean(ctx context.Context) error {
 	return nil
 }
 
+// SaveProfile parses the profile metadata in ev's content and creates or
+// updates the profile of ev's author. When the profile already existed, the
+// author's notes are linked to it. Authors whose picture comes from
+// randomuser.me are blocked. It returns an error when the content is not valid
+// JSON or a query fails.
 func (st *Storage) SaveProfile(ctx context.Context, ev *Event) error {
 	var data Profile
 	content := ev.Event.Content
@@ -184,9 +193,8 @@ func (st *Storage) SaveProfile(ctx context.Context, ev *Event) error {
 	return nil
 }
 
-/**
- * Save user profiles for easy lookup
- */
+// SaveProfiles calls SaveProfile for each event and stops at the first error,
+// which it returns.
 func (st *Storage) SaveProfiles(ctx context.Context, evs []*Event) error {
 	for _, ev := range evs {
 		err := st.SaveProfile(ctx, ev)
@@ -198,10 +206,12 @@ func (st *Storage) SaveProfiles(ctx context.Context, evs []*Event) error {
 	return nil
 }
 
-/**
- * Save the events, mostly notes. Ignore duplicate events based on unique event id
- * This will normalize the content tag of the events with all the unwanted markup (Maybe put this in a helper function)
- */
+// SaveEvents stores evs by kind: profiles (kind 0) with SaveProfile, text
+// notes (kind 1) with SaveNote, and reactions (kind 7) with SaveReaction when
+// the note they react to is stored. Events from the future or older than
+// maxAgeDays are skipped. It returns the authors of the saved notes and the
+// ids of the root and reply notes that are referred to but not stored yet. It
+// stops at the first error.
 func (st *Storage) SaveEvents(ctx context.Context, evs []*Event, maxAgeDays int) (pubkeys []string, missingEventIds []string, err error) {
 	pubkeys = make([]string, 0)
 	missingEventIds = make([]string, 0)
@@ -248,6 +258,15 @@ func (st *Storage) SaveEvents(ctx context.Context, evs []*Event, maxAgeDays int)
 	return pubkeys, missingEventIds, nil
 }
 
+// SaveNote cleans the content of event (HTML stripped, entities decoded),
+// marks it as garbage when it matches a Filter pattern or mentions more than
+// four npubs, keeps at most 8 e and 8 p tags, and stores it as a Note linked
+// to its author's profile.
+//
+// A duplicate, by event id or by content fingerprint, is not stored again: its
+// relay URLs are added to the stored note instead. For a new reply it stores
+// the thread tree, a notification when the reply mentions the user, and
+// returns the ids of the root and reply notes that are not stored yet.
 func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, error) {
 	var tree tag.EventTree
 	var missing []string
@@ -422,6 +441,9 @@ func (st *Storage) mergeNoteUrls(ctx context.Context, contentHash string, urls [
 		Update("urls", gorm.Expr("ARRAY(SELECT DISTINCT unnest(urls || ?::text[]))", pq.Array(urls))).Error
 }
 
+// SaveReaction stores ev as a reaction to the note with id notesId: a dislike
+// when the content is "-", otherwise a like. A reaction that already exists is
+// ignored; query errors are logged.
 func (st *Storage) SaveReaction(ctx context.Context, ev *nostr.Event, targetEventId string, notesId uint) {
 	vote := Reaction{
 		Pubkey:        ev.PubKey,
@@ -458,6 +480,9 @@ func feedFilter(options Options) (string, []any) {
 	return "followed = ? AND bookmarked = ?", []any{options.Follow, false}
 }
 
+// GetCaughtUpAt returns the read watermark (an event_created_at Unix time)
+// stored for feedContext. When none is stored, or it is 0, it returns the time
+// 24 hours ago.
 func (st *Storage) GetCaughtUpAt(ctx context.Context, feedContext string) (int64, error) {
 	var watermark Watermark
 	result := st.GormDB.WithContext(ctx).Where("context = ?", feedContext).First(&watermark)
@@ -473,6 +498,8 @@ func (st *Storage) GetCaughtUpAt(ctx context.Context, feedContext string) (int64
 	return watermark.EventCreatedAt, nil
 }
 
+// SetCaughtUpAt stores the newest event_created_at of the feed selected by
+// options as the read watermark for feedContext, or 0 when the feed is empty.
 func (st *Storage) SetCaughtUpAt(ctx context.Context, feedContext string, options Options) error {
 	var maxAt int64
 	feedQuery, feedArgs := feedFilter(options)
@@ -493,6 +520,8 @@ func (st *Storage) SetCaughtUpAt(ctx context.Context, feedContext string, option
 		}).Create(&watermark).Error
 }
 
+// GetNewNotesCount returns how many notes of the feed selected by options are
+// newer than the read watermark of feedContext.
 func (st *Storage) GetNewNotesCount(ctx context.Context, feedContext string, options Options) (int, error) {
 	caughtUpAt, err := st.GetCaughtUpAt(ctx, feedContext)
 	if err != nil {
@@ -553,11 +582,12 @@ var stateName = map[ServerState]string{
 	StateRefresh: "refresh",
 }
 
-/**
- * Do not show all data in an endless scroll page, but paginate it for easy access
- * and ignore the garbage tagged posts
- *
- */
+// GetNotes returns one page of root notes from the feed selected by options,
+// newest first, each with its replies. Garbage notes and notes of blocked
+// authors are left out by the notes_and_profiles view. The page starts at
+// p.Cursor in p.Direction; afterwards p.Cursor is the oldest timestamp on the
+// page and p.HasNext and p.HasPrev say whether there are newer and older
+// notes. The context argument is not used.
 func (st *Storage) GetNotes(ctx context.Context, context string, p *Pagination, options Options) (*[]Event, error) {
 	var state string
 	if p.Cursor == 0 {
@@ -647,6 +677,10 @@ func (st *Storage) GetNotes(ctx context.Context, context string, p *Pagination, 
 	return &events, nil
 }
 
+// GetNotifications returns one page of notifications (notes that mention the
+// user), newest first, as the root notes of their threads with their replies.
+// Afterwards p.Cursor, p.HasNext and p.HasPrev are set as in GetNotes, but
+// here next means older notes. On a query error it returns nil and no error.
 func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Event, error) {
 	var state string
 	if p.Cursor == 0 {
@@ -1022,6 +1056,9 @@ func walk(parent *Event, payload Event, reply_event_id string, level int64) bool
 	return false
 }
 
+// GetInbox returns up to 100 root notes of threads in which pubkey replied,
+// newest first, each with its replies. The context and p arguments are not
+// used. Query errors are logged; the error is always nil.
 func (st *Storage) GetInbox(ctx context.Context, context string, p *Pagination, pubkey string) (*[]Event, error) {
 	qry := `
 	SELECT
@@ -1063,9 +1100,8 @@ func (st *Storage) GetInbox(ctx context.Context, context string, p *Pagination, 
 	return &events, nil
 }
 
-/**
- * Find an event based on an unique event id
- */
+// FindEvent returns the note with event id id, with its author's profile and
+// its replies. When no note is found the returned Event has an empty id.
 func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 	var qry = `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.tags_full::json, e.sig, e.etags, e.ptags, 
 	u.name, u.about , u.picture, u.website, u.nip05, u.lud16, u.display_name
@@ -1185,6 +1221,9 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 	return event, err
 }
 
+// FindRawEvent returns the stored note with event id id as a nostr event,
+// without profile or replies. It returns sql.ErrNoRows when there is no such
+// note.
 func (st *Storage) FindRawEvent(ctx context.Context, id string) (*Event, error) {
 	var qry = `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.sig, e.tags_full::json
 	FROM notes e 
@@ -1201,6 +1240,9 @@ func (st *Storage) FindRawEvent(ctx context.Context, id string) (*Event, error) 
 	return &event, err
 }
 
+// CheckProfiles returns the pubkeys whose profile was not stored after
+// epochtime (a Unix time), so their profiles can be fetched again. The order
+// of the result is random.
 func (st *Storage) CheckProfiles(ctx context.Context, pubkeys []string, epochtime int64) ([]string, error) {
 	var found []string
 	err := st.GormDB.WithContext(ctx).
@@ -1228,9 +1270,8 @@ func (st *Storage) CheckProfiles(ctx context.Context, pubkeys []string, epochtim
 	return pubkeysFinal, nil
 }
 
-/**
- * Some users just posting garbage, so we try to block those by putting them on the naugthy list
- */
+// CreateBlock puts pubkey on the block list and marks its profile as blocked,
+// so its notes are hidden. Errors are printed; it always returns nil.
 func (st *Storage) CreateBlock(ctx context.Context, pubkey string) error {
 	blockPubkey := Block{Pubkey: pubkey}
 	//st.GormDB.Clauses(clause.OnConflict{DoNothing: true}).Create(&blockPubkey)
@@ -1244,9 +1285,8 @@ func (st *Storage) CreateBlock(ctx context.Context, pubkey string) error {
 	return nil
 }
 
-/**
- * And there are user we like, so put them on the good list
- */
+// CreateFollow puts pubkey on the follow list and marks its profile as
+// followed. Errors are logged; it always returns nil.
 func (st *Storage) CreateFollow(ctx context.Context, pubkey string) error {
 	followPubkey := Follow{Pubkey: pubkey}
 	if tx := st.GormDB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&followPubkey); tx.Error != nil {
@@ -1256,6 +1296,8 @@ func (st *Storage) CreateFollow(ctx context.Context, pubkey string) error {
 	return nil
 }
 
+// RemoveFollow takes pubkey off the follow list and marks its profile as not
+// followed. Errors are logged; it always returns nil.
 func (st *Storage) RemoveFollow(ctx context.Context, pubkey string) error {
 	if tx := st.GormDB.WithContext(ctx).Where("pubkey = ?", pubkey).Delete(&Follow{}); tx.Error != nil {
 		log.Println("RemoveFollow() -> Remove follow: ", tx.Error.Error())
@@ -1264,6 +1306,8 @@ func (st *Storage) RemoveFollow(ctx context.Context, pubkey string) error {
 	return nil
 }
 
+// GetFollowedProfiles returns the profiles of all followed pubkeys. Query
+// errors are ignored.
 func (st *Storage) GetFollowedProfiles(ctx context.Context) []Profile {
 	var profiles []Profile
 	st.GormDB.
@@ -1276,6 +1320,8 @@ func (st *Storage) GetFollowedProfiles(ctx context.Context) []Profile {
 	return profiles
 }
 
+// CreateBookMark bookmarks the note with event id eventID. An existing
+// bookmark is left as it is. It returns the error when storing fails.
 func (st *Storage) CreateBookMark(ctx context.Context, eventID string) error {
 	var note Note
 	st.GormDB.WithContext(ctx).Where("event_id = ?", eventID).Find(&note)
@@ -1290,6 +1336,8 @@ func (st *Storage) CreateBookMark(ctx context.Context, eventID string) error {
 	return nil
 }
 
+// RemoveBookMark removes the bookmark of the note with event id eventID. It
+// returns the error when deleting fails.
 func (st *Storage) RemoveBookMark(ctx context.Context, eventID string) error {
 	err := st.GormDB.WithContext(ctx).Where("event_id = ?", eventID).Delete(&Bookmark{}).Error
 	if err != nil {
@@ -1300,6 +1348,8 @@ func (st *Storage) RemoveBookMark(ctx context.Context, eventID string) error {
 	return nil
 }
 
+// CreateRelay stores relay; a relay with the same URL is left as it is. It
+// returns the error when storing fails.
 func (st *Storage) CreateRelay(ctx context.Context, relay *Relay) error {
 	tx := st.GormDB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&relay)
 
@@ -1312,6 +1362,8 @@ func (st *Storage) CreateRelay(ctx context.Context, relay *Relay) error {
 	return nil
 }
 
+// RemoveRelay deletes the relay with url. It returns the error when deleting
+// fails.
 func (st *Storage) RemoveRelay(ctx context.Context, url string) error {
 	err := st.GormDB.WithContext(ctx).Where("url = ?", url).Delete(&Relay{}).Error
 	if err != nil {
@@ -1322,6 +1374,7 @@ func (st *Storage) RemoveRelay(ctx context.Context, url string) error {
 	return nil
 }
 
+// GetRelays returns all stored relays. Query errors are ignored.
 func (st *Storage) GetRelays(ctx context.Context) []Relay {
 	var relays []Relay
 	st.GormDB.WithContext(ctx).Model(&Relay{}).Scan(&relays)
@@ -1329,6 +1382,8 @@ func (st *Storage) GetRelays(ctx context.Context) []Relay {
 	return relays
 }
 
+// GetLastTimeStamp returns the newest event_created_at of all stored notes, or
+// 0 when there are none.
 func (st *Storage) GetLastTimeStamp(ctx context.Context) int64 {
 	var createdAt int64
 	st.GormDB.WithContext(ctx).Raw("SELECT MAX(event_created_at) as MaxCreated FROM notes").Scan(&createdAt)
@@ -1336,6 +1391,8 @@ func (st *Storage) GetLastTimeStamp(ctx context.Context) int64 {
 	return createdAt
 }
 
+// FindProfile returns the profile of pubkey, or an empty Profile when there is
+// none. It returns the error when the query fails.
 func (st *Storage) FindProfile(ctx context.Context, pubkey string) (Profile, error) {
 	var profile Profile
 	err := st.session().Model(&Profile{}).Where("pubkey = ?", pubkey).Find(&profile).Error
@@ -1346,6 +1403,8 @@ func (st *Storage) FindProfile(ctx context.Context, pubkey string) (Profile, err
 	return profile, err
 }
 
+// SearchProfiles returns the profiles whose pubkey equals searchStr or whose
+// name contains it, ignoring case. It returns the error when the query fails.
 func (st *Storage) SearchProfiles(ctx context.Context, searchStr string) (*[]Profile, error) {
 	var profile []Profile
 	err := st.GormDB.Model(&Profile{}).Where("pubkey = $1 OR LOWER(name) LIKE LOWER($2)", searchStr, "%"+searchStr+"%").Find(&profile).Error

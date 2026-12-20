@@ -1,4 +1,6 @@
-// Get nostr notes and use api to retrieve them from a postgresql database.
+// Command api syncs nostr notes from the configured relays into a PostgreSQL
+// database at a fixed interval and serves them to the client through a REST
+// API.
 package main
 
 import (

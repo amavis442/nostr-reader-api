@@ -1,3 +1,5 @@
+// Package tag parses the e and p tags of nostr events to find mentions and
+// the root and reply of a thread.
 package tag
 
 import (
@@ -12,7 +14,13 @@ type EventTree struct {
 	ReplyTag string
 }
 
-// Processes the #tags into etags, ptags and see which is the root and which is the reply
+// ProcessTags collects the valid e tags (event ids) and p tags (pubkeys) of ev,
+// skipping tags whose value is not 64 characters. hasNotification is true when
+// a p tag names pubkey and ev was written by someone else. tree holds the root
+// and reply event ids: from the "root" and "reply" markers when present,
+// otherwise the first e tag is the root and the last one, when there are
+// several, the reply. isRoot is false when ev refers to another event. err is
+// set when ev.PubKey is not 64 characters, but the tags are still processed.
 func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string, hasNotification bool, isRoot bool, tree EventTree, err error) {
 	ptags, etags = make([]string, 0), make([]string, 0)
 	isRoot = true
