@@ -1302,9 +1302,7 @@ func (c *Controller) SetMetaData() http.HandlerFunc {
 // @Router       /api/getprofile [get]
 func (c *Controller) GetProfile() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.Background()
-
-		profile, _ := c.Db.FindProfile(ctx, c.Pubkey)
+		profile, _ := c.Db.FindProfile(r.Context(), c.Pubkey)
 
 		response := &Response{}
 		response.Status = "ok"

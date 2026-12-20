@@ -677,11 +677,7 @@ func (st *Storage) GetNotes(ctx context.Context, _ string, p *Pagination, option
 		}
 	}
 
-	eventMap, keys, _, err := st.procesEventRows(&rows)
-	if err != nil {
-		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
-		return &[]Event{}, err
-	}
+	eventMap, keys := st.procesEventRows(ctx, &rows)
 
 	if err := st.getChildren(ctx, eventMap); err != nil {
 		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
@@ -793,11 +789,7 @@ func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Even
 		return rows[i].EventCreatedAt.Time().Unix() > rows[j].EventCreatedAt.Time().Unix()
 	})
 
-	eventMap, keys, _, err := st.procesEventRows(&rows)
-	if err != nil {
-		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
-		return &[]Event{}, err
-	}
+	eventMap, keys := st.procesEventRows(ctx, &rows)
 
 	if err := st.getChildren(ctx, eventMap); err != nil {
 		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
@@ -813,10 +805,12 @@ func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Even
 	return &events, nil
 }
 
-func (st *Storage) procesEventRows(rows *[]NotesAndProfiles) (map[string]Event, []string, map[uint64]string, error) {
+// procesEventRows turns view rows into events keyed by event id, with their
+// profiles and parsed references, and returns the ids in row order. A row
+// whose event id was seen before is skipped.
+func (st *Storage) procesEventRows(ctx context.Context, rows *[]NotesAndProfiles) (map[string]Event, []string) {
 	eventMap := make(map[string]Event)
 	var keys []string
-	seenMap := make(map[uint64]string)
 
 	for _, item := range *rows {
 		var note Event
@@ -868,17 +862,16 @@ func (st *Storage) procesEventRows(rows *[]NotesAndProfiles) (map[string]Event, 
 		note.Profile.Followed = item.Followed
 		note.Bookmark = item.Bookmarked
 		// nostr.Event = json.Unmarshal()
-		note.Content = st.parseReferences(&note)
+		note.Content = st.parseReferences(ctx, &note)
 
-		seenMap[item.ID] = note.Event.ID
 		note.Children = make(map[string]*Event, 0)
 		eventMap[note.Event.ID] = note
 		keys = append(keys, note.Event.ID) // Make sure the order stays the same @see https://go.dev/blog/maps
 	}
-	return eventMap, keys, seenMap, nil
+	return eventMap, keys
 }
 
-func (st *Storage) parseReferences(note *Event) string {
+func (st *Storage) parseReferences(ctx context.Context, note *Event) string {
 	refs := sdk.ParseReferences(note.Event)
 	note.Refs = Refs{}
 	note.Refs.Profile = make(map[string]*Profile, 0)
@@ -889,7 +882,7 @@ func (st *Storage) parseReferences(note *Event) string {
 		if ref.Profile != nil {
 			pubkey := ref.Profile.PublicKey
 			if len(pubkey) == 64 {
-				if profile, err := st.FindProfile(context.TODO(), pubkey); err == nil && profile.Name.String != "" {
+				if profile, err := st.FindProfile(ctx, pubkey); err == nil && profile.Name.String != "" {
 					// content = event.Content[:ref.Start] + "[~" + profile.Name + "~]" + event.Content[ref.End:]
 					content = strings.ReplaceAll(content, ref.Text, "[~["+profile.Pubkey+"]~]")
 					note.Refs.Profile[profile.Pubkey] = &Profile{
@@ -910,7 +903,7 @@ func (st *Storage) parseReferences(note *Event) string {
 		}
 		if ref.Event != nil {
 			if len(ref.Event.ID) == 64 {
-				refEv, err := st.FindRawEvent(context.Background(), ref.Event.ID)
+				refEv, err := st.FindRawEvent(ctx, ref.Event.ID)
 				if err == nil && refEv != nil {
 					content = strings.ReplaceAll(content, ref.Text, "[~~["+refEv.Event.ID+"]~~]")
 					note.Refs.Event[refEv.Event.ID] = refEv.Event
@@ -1035,7 +1028,7 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 				log.Fatal("Pubkey: ", childEvent.Event.PubKey, childEvent.Profile.Name)
 			}
 		*/
-		childEvent.Content = st.parseReferences(&childEvent)
+		childEvent.Content = st.parseReferences(ctx, &childEvent)
 
 		if item, ok := eventMap[rootEventID]; ok {
 			if replyEventID.Valid {
@@ -1113,7 +1106,7 @@ func (st *Storage) GetInbox(ctx context.Context, _ string, _ *Pagination, pubkey
 		slog.Error(logger.GetCallerInfo(1), "error", err)
 	}
 
-	eventMap, keys, _, _ := st.procesEventRows(&rows)
+	eventMap, keys := st.procesEventRows(ctx, &rows)
 
 	if err := st.getChildren(ctx, eventMap); err != nil {
 		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
