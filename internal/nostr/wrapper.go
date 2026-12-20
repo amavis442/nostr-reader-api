@@ -387,15 +387,37 @@ func (wrapper *Wrapper) GetMetaData(ctx context.Context) (db.Event, error) {
 	return db.Event{}, nil
 }
 
+// NostrProfile is the content of a profile metadata event (kind 0), with the
+// field names NIP-01 and NIP-24 prescribe. Empty fields are left out.
 type NostrProfile struct {
-	Pubkey      string
-	Name        string
-	About       string
-	Picture     string
-	Website     string
-	Nip05       string
-	Lud16       string
-	DisplayName string
+	Name        string `json:"name,omitempty"`
+	DisplayName string `json:"display_name,omitempty"`
+	About       string `json:"about,omitempty"`
+	Picture     string `json:"picture,omitempty"`
+	Website     string `json:"website,omitempty"`
+	Nip05       string `json:"nip05,omitempty"`
+	Lud16       string `json:"lud16,omitempty"`
+}
+
+// metadataContent returns the JSON content of a profile metadata event for
+// user.
+func metadataContent(user *db.Profile) (string, error) {
+	profile := NostrProfile{
+		Name:        user.Name.String,
+		DisplayName: user.DisplayName.String,
+		About:       user.About.String,
+		Picture:     user.Picture.String,
+		Website:     user.Website.String,
+		Nip05:       user.Nip05.String,
+		Lud16:       user.Lud16.String,
+	}
+
+	c, err := json.Marshal(profile)
+	if err != nil {
+		return "", err
+	}
+
+	return string(c), nil
 }
 
 // DoPublishMetaData signs user's profile as a metadata event (kind 0) and
@@ -412,25 +434,13 @@ func (wrapper *Wrapper) DoPublishMetaData(ctx context.Context, user *db.Profile)
 		return err
 	}
 
-	profile := &NostrProfile{
-		Pubkey:      user.Pubkey,
-		Name:        user.Name.String,
-		About:       user.About.String,
-		Picture:     user.Picture.String,
-		Website:     user.Website.String,
-		Nip05:       user.Nip05.String,
-		Lud16:       user.Lud16.String,
-		DisplayName: user.DisplayName.String,
-	}
-
 	ev.CreatedAt = nostr.Now()
 	ev.Kind = nostr.KindProfileMetadata
-	c, err := json.Marshal(profile)
+	ev.Content, err = metadataContent(user)
 	if err != nil {
 		log.Println(err)
 		return err
 	}
-	ev.Content = string(c)
 	if err := ev.Sign(wrapper.Cfg.PrivateKey); err != nil {
 		return err
 	}
