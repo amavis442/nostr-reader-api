@@ -3,7 +3,6 @@ package http
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -355,7 +354,7 @@ func (c *Controller) StartSync() http.HandlerFunc {
 
 		response := &Response{}
 		response.Status = "ok"
-		syncHash = fmt.Sprint(time.Now().Unix())
+		syncHash = strconv.FormatInt(time.Now().Unix(), 10)
 		response.Message = syncHash
 
 		// EventsQueue = EventsQueue[:0]
@@ -426,7 +425,7 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 
 		log.Println("Need to get it", j.ID, filter)
 
-		syncHash = fmt.Sprint(time.Now().Unix())
+		syncHash = strconv.FormatInt(time.Now().Unix(), 10)
 
 		response := &Response{}
 		response.Status = "ok"
@@ -921,7 +920,7 @@ func (c *Controller) GetNewNotesCount() http.HandlerFunc {
 
 		count, err := c.Db.GetNewNotesCount(ctx, p.Context, options)
 
-		response.Data = fmt.Sprintf("%d", count)
+		response.Data = strconv.Itoa(count)
 
 		if err != nil {
 			response.Status = "error"

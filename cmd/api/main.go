@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -125,7 +126,7 @@ func run() int {
 
 	slog.Info("Running in dev mode ", "mode", *modePtr)
 	slog.Info("Cleaning database ", "cleanit", *cleanPtr)
-	slog.Info("Sync interval is: " + fmt.Sprint(*syncIntervalPtr) + " minutes")
+	slog.Info("Sync interval is: " + strconv.Itoa(*syncIntervalPtr) + " minutes")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {

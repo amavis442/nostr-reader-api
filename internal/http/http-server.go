@@ -6,6 +6,7 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"strconv"
 
 	"amavis442/nostr-reader/internal/db"
 	domain "amavis442/nostr-reader/internal/domain"
@@ -67,7 +68,7 @@ func (s *HttpServer) Start() {
 
 	port := "8080"
 	if s.Server.Port > 0 {
-		port = fmt.Sprint(s.Server.Port)
+		port = strconv.FormatInt(s.Server.Port, 10)
 	}
 
 	s.Routes(&c, port)
@@ -78,7 +79,7 @@ func (s *HttpServer) Start() {
 		slog.Warn("cannot register mime type for .js", "error", err.Error())
 	}
 
-	slog.Info(fmt.Sprint("Server running: http://localhost:" + port))
+	slog.Info("Server running: http://localhost:" + port)
 
 	err := http.ListenAndServe(":"+port, s.Router)
 	if err != nil {
