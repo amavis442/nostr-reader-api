@@ -186,7 +186,7 @@ func run() int {
 			case tm := <-ticker.C:
 				slog.Info("The Current time is", "time", tm)
 				wg.Add(1)
-				go intervalTask(&wg, ctx, &st, &nostrWrapper, cfg.MaxNoteAge.Days, 120, *disableSyncPtr)
+				go intervalTask(ctx, &wg, &st, &nostrWrapper, cfg.MaxNoteAge.Days, 120, *disableSyncPtr)
 			}
 		}
 	}()
@@ -205,7 +205,7 @@ func run() int {
 	return 0
 }
 
-func intervalTask(wg *sync.WaitGroup, ctx context.Context, st *db.Storage, nostrWrapper *wrapper.Wrapper, maxAgeDays int, timeOut int, syncDisabled bool) {
+func intervalTask(ctx context.Context, wg *sync.WaitGroup, st *db.Storage, nostrWrapper *wrapper.Wrapper, maxAgeDays int, timeOut int, syncDisabled bool) {
 	if syncDisabled {
 		return
 	}

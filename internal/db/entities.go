@@ -40,7 +40,7 @@ type Relay struct {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
 // the relay is updated.
-func (entity *Relay) BeforeUpdate(tx *gorm.DB) error {
+func (entity *Relay) BeforeUpdate(_ *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
 }
@@ -94,7 +94,7 @@ type Notification struct {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
 // the notification is updated.
-func (entity *Notification) BeforeUpdate(tx *gorm.DB) error {
+func (entity *Notification) BeforeUpdate(_ *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
 }
@@ -121,7 +121,7 @@ type Profile struct {
 
 // BeforeCreate is a GORM hook that gives a new profile a UUIDv7 in UID. It
 // returns the error when no UUID can be generated.
-func (profile *Profile) BeforeCreate(tx *gorm.DB) (err error) {
+func (profile *Profile) BeforeCreate(_ *gorm.DB) (err error) {
 	newUUID, err := uuid.NewV7()
 	profile.UID = newUUID
 	// tx.Statement.SetColumn("uid", newUUID)
@@ -130,7 +130,7 @@ func (profile *Profile) BeforeCreate(tx *gorm.DB) (err error) {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt.Time to the current time
 // before the profile is updated. It leaves UpdatedAt.Valid unchanged.
-func (profile *Profile) BeforeUpdate(tx *gorm.DB) (err error) {
+func (profile *Profile) BeforeUpdate(_ *gorm.DB) (err error) {
 	profile.UpdatedAt.Time = time.Now()
 	// tx.Statement.SetColumn("updated_at", time.Now())
 	return
@@ -150,7 +150,7 @@ type Block struct {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
 // the block is updated.
-func (entity *Block) BeforeUpdate(tx *gorm.DB) error {
+func (entity *Block) BeforeUpdate(_ *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
 }
@@ -164,7 +164,7 @@ type Follow struct {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
 // the follow is updated.
-func (entity *Follow) BeforeUpdate(tx *gorm.DB) error {
+func (entity *Follow) BeforeUpdate(_ *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
 }
@@ -177,7 +177,7 @@ type Watermark struct {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
 // the watermark is updated.
-func (entity *Watermark) BeforeUpdate(tx *gorm.DB) error {
+func (entity *Watermark) BeforeUpdate(_ *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
 }
@@ -193,7 +193,7 @@ type Tree struct {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
 // the tree is updated.
-func (entity *Tree) BeforeUpdate(tx *gorm.DB) error {
+func (entity *Tree) BeforeUpdate(_ *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
 }
@@ -208,7 +208,7 @@ type Bookmark struct {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
 // the bookmark is updated.
-func (entity *Bookmark) BeforeUpdate(tx *gorm.DB) error {
+func (entity *Bookmark) BeforeUpdate(_ *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
 }
@@ -255,7 +255,7 @@ type Reaction struct {
 
 // BeforeUpdate is a GORM hook that sets UpdatedAt to the current time before
 // the reaction is updated.
-func (entity *Reaction) BeforeUpdate(tx *gorm.DB) error {
+func (entity *Reaction) BeforeUpdate(_ *gorm.DB) error {
 	entity.UpdatedAt = time.Now()
 	return nil
 }

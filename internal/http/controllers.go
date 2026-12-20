@@ -54,7 +54,7 @@ type URL struct {
 // var EventsQueue = make([]nostr.Event, 0)
 
 // var ptagsQueue = make([]string, 0)
-var syncHash string = ""
+var syncHash string
 
 // Send from client API
 type PageRequest struct {

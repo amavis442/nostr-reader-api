@@ -68,7 +68,7 @@ func (st *Storage) session() *gorm.DB {
 
 // Connect opens a GORM connection to the PostgreSQL database in cfg and keeps
 // cfg for Clean. It returns the error from opening the connection.
-func (st *Storage) Connect(ctx context.Context, cfg *DbConfig) error {
+func (st *Storage) Connect(_ context.Context, cfg *DbConfig) error {
 	var err error
 
 	st.DbConfig = cfg
@@ -100,7 +100,7 @@ func (st *Storage) Clean(ctx context.Context) error {
 		then.Day())
 
 	var err error
-	return st.GormDB.Transaction(func(tx *gorm.DB) error {
+	return st.GormDB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		err = tx.Exec(`DELETE FROM reactions WHERE note_id in (SELECT id FROM notes WHERE created_at <= $1);`, past).Error
 		if err != nil {
 			log.Println(err.Error())
@@ -596,7 +596,7 @@ var stateName = map[ServerState]string{
 // p.Cursor in p.Direction; afterwards p.Cursor is the oldest timestamp on the
 // page and p.HasNext and p.HasPrev say whether there are newer and older
 // notes. The context argument is not used.
-func (st *Storage) GetNotes(ctx context.Context, context string, p *Pagination, options Options) (*[]Event, error) {
+func (st *Storage) GetNotes(ctx context.Context, _ string, p *Pagination, options Options) (*[]Event, error) {
 	var state string
 	if p.Cursor == 0 {
 		state = stateName[StateInit]
@@ -1075,7 +1075,7 @@ func walk(parent *Event, payload Event, replyEventID string, level int64) bool {
 // newest first, each with its replies. The context and p arguments are not
 // used. An error in the inbox query is logged; an error loading the replies
 // is returned.
-func (st *Storage) GetInbox(ctx context.Context, context string, p *Pagination, pubkey string) (*[]Event, error) {
+func (st *Storage) GetInbox(ctx context.Context, _ string, _ *Pagination, pubkey string) (*[]Event, error) {
 	qry := `
 	SELECT
         np.*
@@ -1414,7 +1414,7 @@ func (st *Storage) GetLastTimeStamp(ctx context.Context) int64 {
 // none. It returns the error when the query fails.
 func (st *Storage) FindProfile(ctx context.Context, pubkey string) (Profile, error) {
 	var profile Profile
-	err := st.session().Model(&Profile{}).Where("pubkey = ?", pubkey).Find(&profile).Error
+	err := st.session().WithContext(ctx).Model(&Profile{}).Where("pubkey = ?", pubkey).Find(&profile).Error
 	if err != nil {
 		slog.Error(fmt.Sprintf("FindProfile() -> Query error for pubkey %s", pubkey), "error", err.Error())
 	}
@@ -1426,7 +1426,7 @@ func (st *Storage) FindProfile(ctx context.Context, pubkey string) (Profile, err
 // name contains it, ignoring case. It returns the error when the query fails.
 func (st *Storage) SearchProfiles(ctx context.Context, searchStr string) (*[]Profile, error) {
 	var profile []Profile
-	err := st.GormDB.Model(&Profile{}).Where("pubkey = $1 OR LOWER(name) LIKE LOWER($2)", searchStr, "%"+searchStr+"%").Find(&profile).Error
+	err := st.GormDB.WithContext(ctx).Model(&Profile{}).Where("pubkey = $1 OR LOWER(name) LIKE LOWER($2)", searchStr, "%"+searchStr+"%").Find(&profile).Error
 	if err != nil {
 		slog.Error(fmt.Sprintf("SearchProfiles() -> Query error for %s", searchStr), "error", err.Error())
 	}

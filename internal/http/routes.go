@@ -1,6 +1,7 @@
 package http
 
 import (
+	// Registers the generated swagger spec served under /swagger.
 	_ "amavis442/nostr-reader/docs"
 
 	"github.com/go-chi/chi"

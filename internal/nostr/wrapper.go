@@ -68,12 +68,12 @@ func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Conte
 		}
 		wg.Add(1)
 
-		go func(wg *sync.WaitGroup, relayUrl string, v db.Relay) {
+		go func(wg *sync.WaitGroup, relayURL string) {
 			defer wg.Done()
 
-			relay, err := nostr.RelayConnect(ctx, relayUrl)
+			relay, err := nostr.RelayConnect(ctx, relayURL)
 			if err != nil {
-				slog.Info("can't connect to relay: " + relayUrl)
+				slog.Info("can't connect to relay: " + relayURL)
 				return
 			}
 
@@ -82,9 +82,9 @@ func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Conte
 			}
 
 			if err := relay.Close(); err != nil {
-				slog.Debug("cannot close relay connection", "relay", relayUrl, "error", err.Error())
+				slog.Debug("cannot close relay connection", "relay", relayURL, "error", err.Error())
 			}
-		}(&wg, relayURL, v)
+		}(&wg, relayURL)
 	}
 	wg.Wait()
 }
@@ -240,7 +240,7 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 	})
 
 	var evs []*db.Event
-	m.Range(func(k, v any) bool {
+	m.Range(func(_, v any) bool {
 		event := v.(*db.Event)
 		if event.Event.Kind == 1 && len(event.Event.Content) > 0 {
 			evs = append(evs, event)
@@ -308,7 +308,7 @@ func (wrapper *Wrapper) UpdateProfiles(ctx context.Context, pubkeys []string) []
 	})
 
 	var evs []*db.Event
-	m.Range(func(k, v any) bool {
+	m.Range(func(_, v any) bool {
 		var event db.Event
 		event.Event = &nostr.Event{}
 		event.Event = v.(*nostr.Event)

@@ -44,9 +44,8 @@ func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string
 		case "e":
 			if len(tag) < 2 || len(tag[1]) != 64 {
 				continue
-			} else {
-				etags = append(etags, tag[1])
 			}
+			etags = append(etags, tag[1])
 			if len(tag) == 4 && tag[3] == "root" {
 				tree.RootTag = tag[1]
 				isRoot = false
@@ -61,11 +60,10 @@ func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string
 			if len(tag) < 2 || len(tag[1]) != 64 {
 				log.Println("Tag:: P# tag not valid: ", tag)
 				continue
-			} else {
-				ptags = append(ptags, tag[1])
-				if tag[1] == pubkey && ev.PubKey != pubkey {
-					hasNotification = true
-				}
+			}
+			ptags = append(ptags, tag[1])
+			if tag[1] == pubkey && ev.PubKey != pubkey {
+				hasNotification = true
 			}
 		default:
 			continue

@@ -112,7 +112,7 @@ func URLPreview(ctx context.Context, url string) (map[string]interface{}, error)
 				// Control runs after DNS resolution for every connection
 				// attempt (including redirects), so it blocks SSRF even when
 				// a hostname resolves to an internal address.
-				Control: func(network, address string, _ syscall.RawConn) error {
+				Control: func(_, address string, _ syscall.RawConn) error {
 					host, _, err := net.SplitHostPort(address)
 					if err != nil {
 						return err
