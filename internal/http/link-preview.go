@@ -146,7 +146,8 @@ func URLPreview(ctx context.Context, url string) (map[string]interface{}, error)
 		}()
 	}
 
-	if e, ok := err.(net.Error); ok && e.Timeout() {
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
 		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": "408", "error": "preview do request timeout: " + err.Error()}, errors.New("do request timeout: " + err.Error())
 	} else if err != nil {
 		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": "400", "error": "preview cannot do request: " + err.Error()}, errors.New("cannot do request: " + err.Error())

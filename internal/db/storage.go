@@ -917,7 +917,7 @@ func (st *Storage) parseReferences(note *Event) string {
 
 					// content = event.Content[:ref.Start] + "[~" + refEv.Content[0:end] + "~]" + event.Content[ref.End:]
 				}
-				if refEv == nil || err == sql.ErrNoRows {
+				if refEv == nil || errors.Is(err, sql.ErrNoRows) {
 					content = strings.ReplaceAll(content, ref.Text, "[~~["+ref.Text[0:40]+"....]~~]")
 					// content = event.Content[:ref.Start] + "[~" + ref.Text[0:40] + "....~]" + event.Content[ref.End:]
 				}
@@ -1153,10 +1153,10 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 	row := st.GormDB.WithContext(ctx).Raw(qry, id).Row()
 	err := row.Scan(&event.Event.ID, &event.Event.PubKey, &event.Event.Kind, &event.Event.CreatedAt, &event.Event.Content, &event.Event.Tags, &event.Event.Sig,
 		pq.Array(&event.Etags), pq.Array(&event.Ptags), &name, &about, &picture, &website, &nip05, &lud16, &displayname)
-	switch err {
-	case nil:
+	switch {
+	case err == nil:
 		// found
-	case sql.ErrNoRows:
+	case errors.Is(err, sql.ErrNoRows):
 		log.Printf("FindEvent() -> Query:: 404 no event with id %s\n", id)
 	default:
 		log.Printf("FindEvent() -> Query:: 502 query error: %v\n", err)
