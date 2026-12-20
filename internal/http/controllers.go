@@ -82,15 +82,6 @@ type ResponseEventData struct {
 	Events *[]db.Event    `json:"events"`
 }
 
-type ResponseProfile struct {
-	Result map[string]string `json:"result"`
-}
-
-type ResponseRelay struct {
-	Response
-	Relays []db.Relay `json:"relays"`
-}
-
 func (c *Controller) parseURLParams(r *http.Request) PageRequest {
 	var err error
 	var p PageRequest

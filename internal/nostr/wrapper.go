@@ -30,10 +30,6 @@ type WrapperConfig struct {
 	Filter     []string
 }
 
-type RelayURL string
-
-var KeyUrl RelayURL = "relayUrl"
-
 type Wrapper struct {
 	Cfg WrapperConfig
 }
@@ -390,9 +386,9 @@ func (wrapper *Wrapper) GetMetaData(ctx context.Context) (db.Event, error) {
 	return db.Event{}, nil
 }
 
-// NostrProfile is the content of a profile metadata event (kind 0), with the
+// profileMetadata is the content of a profile metadata event (kind 0), with the
 // field names NIP-01 and NIP-24 prescribe. Empty fields are left out.
-type NostrProfile struct {
+type profileMetadata struct {
 	Name        string `json:"name,omitempty"`
 	DisplayName string `json:"display_name,omitempty"`
 	About       string `json:"about,omitempty"`
@@ -405,7 +401,7 @@ type NostrProfile struct {
 // metadataContent returns the JSON content of a profile metadata event for
 // user.
 func metadataContent(user *db.Profile) (string, error) {
-	profile := NostrProfile{
+	profile := profileMetadata{
 		Name:        user.Name.String,
 		DisplayName: user.DisplayName.String,
 		About:       user.About.String,
