@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi"
 )
 
+// ServerConfig holds the HTTP server settings from config.json.
 type ServerConfig struct {
 	Port int64 `json:"port"`
 	// AllowedIPs lists client IPs (besides loopback) that may reach the API.
@@ -25,7 +26,9 @@ type ServerConfig struct {
 	AllowedOrigins []string `json:"allowed_origins"`
 }
 
-type HTTPServer struct {
+// Server serves the API: it builds the router with the controller's
+// routes and listens on Server.Port. DevMode is set by the -dev flag.
+type Server struct {
 	DevMode    bool
 	Server     *ServerConfig
 	Database   *db.Storage
@@ -36,7 +39,7 @@ type HTTPServer struct {
 
 // Routes builds the router with all API routes for c and stores it in
 // s.Router. port is used for the Swagger UI's doc.json URL.
-func (s *HTTPServer) Routes(c *Controller, port string) {
+func (s *Server) Routes(c *Controller, port string) {
 	s.Router = routes(c, port, s.Server)
 }
 
@@ -59,7 +62,7 @@ func (s *HTTPServer) Routes(c *Controller, port string) {
 // note age, sets up the routes and serves the API on the configured port
 // (8080 when none is set). It blocks while serving and exits the process when
 // the server cannot be started.
-func (s *HTTPServer) Start() {
+func (s *Server) Start() {
 	var c Controller
 	c.Pubkey = s.Nostr.Cfg.PubKey
 	c.Db = s.Database

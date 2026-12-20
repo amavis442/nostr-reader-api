@@ -29,7 +29,9 @@ import (
 	gormLogger "gorm.io/gorm/logger"
 )
 
-type DbConfig struct {
+// Config holds the PostgreSQL connection settings from config.json and
+// Retention, the number of days notes are kept when cleaning.
+type Config struct {
 	User      string `json:"user"`
 	Password  string `json:"password"`
 	Dbname    string `json:"dbname"`
@@ -38,17 +40,16 @@ type DbConfig struct {
 	Retention int    `json:"retention"`
 }
 
-/**
- * We need an active database connection object.
- * The filter is used for certain words in de posts we want to filter out, because they can be spam
- */
+// Storage reads and writes notes, profiles, relays and related data through
+// GORM. Filter holds regular expressions: a note whose content matches one is
+// stored as garbage. Pubkey is the user's own pubkey.
 type Storage struct {
 	Filter   []string
 	Count    int64
 	GormDB   *gorm.DB
 	Env      string
 	Pubkey   string
-	DbConfig *DbConfig
+	DbConfig *Config
 }
 
 // SetEnvironment sets the environment name; with "devel" the SQL queries are
@@ -68,7 +69,7 @@ func (st *Storage) session() *gorm.DB {
 
 // Connect opens a GORM connection to the PostgreSQL database in cfg and keeps
 // cfg for Clean. It returns the error from opening the connection.
-func (st *Storage) Connect(_ context.Context, cfg *DbConfig) error {
+func (st *Storage) Connect(_ context.Context, cfg *Config) error {
 	var err error
 
 	st.DbConfig = cfg
@@ -472,6 +473,8 @@ func (st *Storage) SaveReaction(ctx context.Context, ev *nostr.Event, targetEven
 	}
 }
 
+// Options selects a feed: the bookmarks when BookMark is set, otherwise the
+// notes of followed (Follow) or other (global) authors.
 type Options struct {
 	Follow   bool
 	BookMark bool
@@ -550,6 +553,9 @@ func (st *Storage) GetNewNotesCount(ctx context.Context, feedContext string, opt
 	return count, nil
 }
 
+// NotesAndProfiles is a row of the notes_and_profiles view: a note with its
+// author's profile and whether the author is followed and the note
+// bookmarked.
 type NotesAndProfiles struct {
 	ID             uint64          `gorm:"type:bigint"`
 	NoteUUID       uuid.UUID       `gorm:"type:uuid"`
@@ -574,8 +580,11 @@ type NotesAndProfiles struct {
 	Bookmarked     bool            `gorm:"type:bool;"`
 }
 
+// ServerState is the kind of page request GetNotes handles.
 type ServerState int
 
+// The page requests: the first page, the next (older) or previous (newer)
+// page, and a refresh from the current cursor.
 const (
 	StateInit ServerState = iota
 	StateNext

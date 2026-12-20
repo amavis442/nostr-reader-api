@@ -1,6 +1,8 @@
 package db
 
-// Return to client API
+// Pagination is the paging state returned to the client: the cursor (an
+// event_created_at timestamp), the direction, the page size and whether there
+// are newer (HasNext) and older (HasPrev) pages.
 type Pagination struct {
 	Cursor    uint64 `json:"cursor"`
 	Direction string `json:"direction"`

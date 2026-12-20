@@ -18,12 +18,10 @@ import (
 	"github.com/nbd-wtf/go-nostr/nip19"
 )
 
-/**
- * Used to store the config.json file and some database related stuff for easy access
- *
- */
+// Config is the content of config.json: database, HTTP server and nostr
+// settings, plus the sync interval in minutes and the maximum age of notes.
 type Config struct {
-	Database   *db.DbConfig
+	Database   *db.Config
 	Server     *http.ServerConfig
 	Env        string
 	Interval   uint

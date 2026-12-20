@@ -9,6 +9,8 @@ import (
 	"github.com/nbd-wtf/go-nostr"
 )
 
+// EventTree holds the ids of the root note of a thread and of the note an
+// event replies to.
 type EventTree struct {
 	RootTag  string
 	ReplyTag string

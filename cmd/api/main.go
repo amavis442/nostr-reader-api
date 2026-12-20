@@ -191,7 +191,7 @@ func run() int {
 		}
 	}()
 
-	var httpServer http.HTTPServer
+	var httpServer http.Server
 	httpServer.DevMode = devMode
 	httpServer.Server = cfg.Server
 	httpServer.Database = &st

@@ -20,6 +20,8 @@ import (
 	"github.com/nbd-wtf/go-nostr"
 )
 
+// WrapperConfig holds the user's keys and NIP-05 address from config.json and
+// the relays to use, keyed by URL.
 type WrapperConfig struct {
 	Relays     map[string]db.Relay
 	PubKey     string
@@ -30,6 +32,8 @@ type WrapperConfig struct {
 	Filter     []string
 }
 
+// Wrapper talks to the configured relays: it fetches events and profiles and
+// signs and publishes notes, replies and profile metadata.
 type Wrapper struct {
 	Cfg WrapperConfig
 }

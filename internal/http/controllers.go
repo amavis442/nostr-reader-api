@@ -21,6 +21,8 @@ import (
 	"github.com/nbd-wtf/go-nostr/nip19"
 )
 
+// Controller holds what the HTTP handlers need: the user's pubkey, the
+// storage, the nostr wrapper and the maximum age of notes to store.
 type Controller struct {
 	Pubkey     string
 	Db         *db.Storage
@@ -28,22 +30,24 @@ type Controller struct {
 	MaxNoteAge *domain.MaxNoteAge
 }
 
-/**
- * I put this here because this will be returned as json for the api
- */
+// Pubkey is a request body that names a pubkey, for blocking and following.
 type Pubkey struct {
 	Pubkey string `json:"pubkey"`
 }
 
+// BookMark is a request body that names the note to bookmark or unbookmark.
 type BookMark struct {
 	EventID string `json:"event_id"`
 }
 
+// Msg is a request body with a note to publish; EventID is set when it is a
+// reply to that event.
 type Msg struct {
 	Msg     string `json:"msg"`
 	EventID string `json:"event_id"` // If it is a reply
 }
 
+// URL is a request body that names a URL to preview.
 type URL struct {
 	URL string `json:"url"`
 }
@@ -56,7 +60,8 @@ type URL struct {
 // var ptagsQueue = make([]string, 0)
 var syncHash string
 
-// Send from client API
+// PageRequest is the paging request of the client, read from the query
+// parameters.
 type PageRequest struct {
 	Cursor    uint64 `json:"cursor"`
 	Direction string `json:"direction"`

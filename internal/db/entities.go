@@ -12,7 +12,10 @@ import (
 	"gorm.io/gorm"
 )
 
-// Note godoc
+// Event is a nostr event as the API returns it: the signed event with its
+// author's profile, its replies in Children, the profiles and events it refers
+// to in Refs, and Content with those references replaced by markers. Tree is
+// the reply depth (0 for a root note) and Garbage marks spam.
 type Event struct {
 	Event    *nostr.Event      `json:"event"`
 	Profile  Profile           `json:"profile"`
@@ -28,6 +31,9 @@ type Event struct {
 	Urls     pq.StringArray    `json:"urls"`
 }
 
+// Relay is a stored relay URL with the directions it is used for: Read for
+// fetching events and Write for publishing. Search is stored, but no lookup
+// selects relays by it yet.
 type Relay struct {
 	ID        uint      `json:"-"`
 	URL       string    `gorm:"not null; unique; index,type:btree;type:varchar(255)" json:"url"`
@@ -45,6 +51,8 @@ func (entity *Relay) BeforeUpdate(_ *gorm.DB) error {
 	return nil
 }
 
+// Note is a stored text note (kind 1) in the notes table. ContentHash is the
+// fingerprint used to drop duplicates; Garbage marks spam.
 type Note struct {
 	ID             uint           `gorm:"primaryKey" json:"-" db:"id"`
 	UID            uuid.UUID      `gorm:"type:uuid;" db:"uid"`
@@ -83,6 +91,8 @@ func (entity *Note) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// Notification marks a stored note that mentions the user; Seen is set once it
+// has been read.
 type Notification struct {
 	ID        uint `gorm:"primaryKey" json:"id"`
 	NoteID    uint `gorm:"not null"  json:"note_id"`
@@ -99,6 +109,7 @@ func (entity *Notification) BeforeUpdate(_ *gorm.DB) error {
 	return nil
 }
 
+// Profile is the stored profile metadata (kind 0) of a pubkey.
 type Profile struct {
 	ID          uint           `gorm:"primaryKey" json:"-" db:"id"`
 	UID         uuid.UUID      `gorm:"type:uuid;" db:"uid"`
@@ -136,11 +147,14 @@ func (profile *Profile) BeforeUpdate(_ *gorm.DB) (err error) {
 	return
 }
 
+// Refs holds the events and profiles a note refers to, keyed by event id and
+// by pubkey.
 type Refs struct {
 	Event   map[string]*nostr.Event `json:"event"`
 	Profile map[string]*Profile     `json:"profile"`
 }
 
+// Block is a pubkey whose notes are hidden.
 type Block struct {
 	ID        uint      `gorm:"primaryKey" json:"-"`
 	Pubkey    string    `gorm:"index,type:btree;not null;unique;type:varchar(100)" json:"pubkey"`
@@ -155,6 +169,7 @@ func (entity *Block) BeforeUpdate(_ *gorm.DB) error {
 	return nil
 }
 
+// Follow is a pubkey the user follows; its notes make up the follow feed.
 type Follow struct {
 	ID        uint      `gorm:"primaryKey" json:"-"`
 	Pubkey    string    `gorm:"index,type:btree;unique;type:varchar(100)"  json:"pubkey"`
@@ -169,6 +184,8 @@ func (entity *Follow) BeforeUpdate(_ *gorm.DB) error {
 	return nil
 }
 
+// Watermark is the read position of a feed: the event_created_at of the
+// newest note the user has caught up to in that feed context.
 type Watermark struct {
 	Context        string    `gorm:"primaryKey;type:varchar(20)" json:"context"`
 	EventCreatedAt int64     `gorm:"type:bigint;not null;default:0" json:"event_created_at"`
@@ -182,6 +199,8 @@ func (entity *Watermark) BeforeUpdate(_ *gorm.DB) error {
 	return nil
 }
 
+// Tree links a reply (EventID) to the root note of its thread and to the note
+// it replies to; ReplyEventID is empty for a direct reply to the root.
 type Tree struct {
 	ID           uint      `gorm:"primaryKey" json:"-"`
 	EventID      string    `gorm:"type:varchar(100);index,type:btree;not null;unique;" json:"event_id"`
@@ -198,6 +217,7 @@ func (entity *Tree) BeforeUpdate(_ *gorm.DB) error {
 	return nil
 }
 
+// Bookmark is a note the user bookmarked.
 type Bookmark struct {
 	ID        uint      `gorm:"primaryKey" json:"-"`
 	EventID   string    `gorm:"index;not null;unique;type:varchar(100)" json:"event_id"`
@@ -213,8 +233,10 @@ func (entity *Bookmark) BeforeUpdate(_ *gorm.DB) error {
 	return nil
 }
 
+// Vote is the value of a reaction: Like or Dislike.
 type Vote string
 
+// The votes a reaction can hold.
 const (
 	Like    Vote = "like"
 	Dislike Vote = "dislike"
@@ -241,6 +263,8 @@ func (p Vote) Value() (driver.Value, error) {
 	return string(p), nil
 }
 
+// Reaction is a stored reaction (kind 7) of Pubkey to the note
+// TargetEventID, sent in the event FromEventID.
 type Reaction struct {
 	ID            uint      `gorm:"primaryKey" json:"-"`
 	Pubkey        string    `gorm:"index:idx_vote_tables_pubkey_target;unique;not null" json:"pubkey"`
