@@ -90,7 +90,7 @@ func (st *Storage) Connect(ctx context.Context, cfg *DbConfig) error {
 
 // Clean deletes the notes, with their reactions and notifications, that were
 // stored more than DbConfig.Retention days ago, in one transaction. Errors are
-// logged; it always returns nil.
+// logged and returned; on an error nothing is deleted.
 func (st *Storage) Clean(ctx context.Context) error {
 	then := time.Now().AddDate(0, 0, -1*st.DbConfig.Retention)
 	past := fmt.Sprintf("%d-%d-%d 00:00:00\n",
@@ -99,7 +99,7 @@ func (st *Storage) Clean(ctx context.Context) error {
 		then.Day())
 
 	var err error
-	st.GormDB.Transaction(func(tx *gorm.DB) error {
+	return st.GormDB.Transaction(func(tx *gorm.DB) error {
 		err = tx.Exec(`DELETE FROM reactions WHERE note_id in (SELECT id FROM notes WHERE created_at <= $1);`, past).Error
 		if err != nil {
 			log.Println(err.Error())
@@ -118,8 +118,6 @@ func (st *Storage) Clean(ctx context.Context) error {
 
 		return nil
 	})
-
-	return nil
 }
 
 // ErrNoEvent is returned when an Event without a nostr event is passed to be
@@ -193,7 +191,9 @@ func (st *Storage) SaveProfile(ctx context.Context, ev *Event) error {
 	picture := data.Picture.String
 	// Should be in a dynamic list, so you can add to it or remove items.
 	if picture != "" && len(picture) > len("https://randomuser.me") && picture[0:len("https://randomuser.me")] == "https://randomuser.me" {
-		st.CreateBlock(ctx, ev.Event.PubKey)
+		if err := st.CreateBlock(ctx, ev.Event.PubKey); err != nil {
+			return err
+		}
 	}
 	if searchProfile.ID != 0 {
 		st.GormDB.Model(&Note{}).Where(Note{Pubkey: ev.Event.PubKey}).Update("profile_id", searchProfile.ID)
@@ -673,7 +673,10 @@ func (st *Storage) GetNotes(ctx context.Context, context string, p *Pagination, 
 		return &[]Event{}, err
 	}
 
-	st.getChildren(ctx, eventMap)
+	if err := st.getChildren(ctx, eventMap); err != nil {
+		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
+		return &[]Event{}, err
+	}
 
 	events := make([]Event, 0)
 	// Make sure the order stays the same
@@ -761,7 +764,10 @@ func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Even
 	for _, row := range notes {
 		//var etags []string
 		var ev *nostr.Event
-		json.Unmarshal(row.Raw, &ev)
+		if err := json.Unmarshal(row.Raw, &ev); err != nil || ev == nil {
+			slog.Warn(logger.GetCallerInfo(1)+" skipping notification with invalid raw event", "error", err)
+			continue
+		}
 		_, _, _, _, tree, _ := tag.ProcessTags(ev, st.Pubkey)
 
 		root_tags = append(root_tags, tree.RootTag)
@@ -783,7 +789,10 @@ func (st *Storage) GetNotifications(ctx context.Context, p *Pagination) (*[]Even
 		return &[]Event{}, err
 	}
 
-	st.getChildren(ctx, eventMap)
+	if err := st.getChildren(ctx, eventMap); err != nil {
+		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
+		return &[]Event{}, err
+	}
 
 	events := make([]Event, 0)
 	// Make sure the order stays the same
@@ -908,9 +917,10 @@ func (st *Storage) parseReferences(note *Event) string {
 	return content
 }
 
+// getChildren loads the replies of the notes in eventMap, with their authors'
+// profiles, and adds them to the Children of those notes. It returns the first
+// query or scan error.
 func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) error {
-	var err error
-
 	/**
 	 * Get all child notes
 	 */
@@ -946,8 +956,13 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 
 	treeRows, err := tx.Rows()
 	if err != nil {
-		log.Println(err)
+		return err
 	}
+	defer func() {
+		if err := treeRows.Close(); err != nil {
+			log.Println(err)
+		}
+	}()
 	for treeRows.Next() {
 		var childEvent Event
 		var id int
@@ -969,8 +984,7 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 			&childEvent.Event.ID, &childEvent.Event.PubKey, &childEvent.Event.Kind, &childEvent.Event.CreatedAt, &childEvent.Event.Content, &childEvent.Event.Tags, &childEvent.Event.Sig,
 			(pq.Array)(&childEvent.Etags), (pq.Array)(&childEvent.Ptags), &name, &about, &picture,
 			&website, &nip05, &lud16, &displayname, &followed, &bookmarked); err != nil {
-			log.Println(err.Error())
-			panic(err)
+			return err
 		}
 
 		childEvent.Tree = 2
@@ -1030,12 +1044,7 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 
 		}
 	}
-	if err := treeRows.Err(); err != nil {
-		log.Println(err)
-	}
-	treeRows.Close()
-
-	return nil
+	return treeRows.Err()
 }
 
 func walk(parent *Event, payload Event, reply_event_id string, level int64) bool {
@@ -1065,7 +1074,8 @@ func walk(parent *Event, payload Event, reply_event_id string, level int64) bool
 
 // GetInbox returns up to 100 root notes of threads in which pubkey replied,
 // newest first, each with its replies. The context and p arguments are not
-// used. Query errors are logged; the error is always nil.
+// used. An error in the inbox query is logged; an error loading the replies
+// is returned.
 func (st *Storage) GetInbox(ctx context.Context, context string, p *Pagination, pubkey string) (*[]Event, error) {
 	qry := `
 	SELECT
@@ -1097,7 +1107,10 @@ func (st *Storage) GetInbox(ctx context.Context, context string, p *Pagination, 
 
 	eventMap, keys, _, _ := st.procesEventRows(&rows)
 
-	st.getChildren(ctx, eventMap)
+	if err := st.getChildren(ctx, eventMap); err != nil {
+		slog.Error(logger.GetCallerInfo(1), "error", err.Error())
+		return &[]Event{}, err
+	}
 	events := make([]Event, 0)
 	// Make sure the order stays the same
 	for _, k := range keys {
