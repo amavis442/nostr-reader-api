@@ -183,7 +183,7 @@ func (wrapper *Wrapper) DoReply(content string, replyEv db.Event) (db.Event, err
 func (wrapper *Wrapper) BroadCast(ctx context.Context, ev db.Event) (bool, error) {
 	var success atomic.Int64
 	wrapper.Do(ctx, db.Relay{Write: true}, func(ctx context.Context, relay *nostr.Relay) bool {
-		err := relay.Publish(ctx, *ev.Event)
+		err := wrapper.publish(ctx, relay, *ev.Event)
 		if err != nil {
 			slog.Error(logger.GetCallerInfo(1), "broadcast", relay.URL, "error", err.Error())
 			wrapper.Cfg.Relays[relay.URL] = db.Relay{Write: false}
@@ -211,7 +211,7 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 	defer cancel()
 
 	wrapper.Do(ctx, db.Relay{Read: true}, func(ctx context.Context, relay *nostr.Relay) bool {
-		evs, err := relay.QuerySync(ctx, filter)
+		evs, err := wrapper.querySync(ctx, relay, filter)
 		slog.Info("connecting to relay", "relay", relay.URL)
 		if err != nil {
 			return true
@@ -295,7 +295,7 @@ func (wrapper *Wrapper) UpdateProfiles(ctx context.Context, pubkeys []string) []
 
 	var m sync.Map
 	wrapper.Do(ctx, db.Relay{Read: true}, func(ctx context.Context, relay *nostr.Relay) bool {
-		evs, err := relay.QuerySync(ctx, filter)
+		evs, err := wrapper.querySync(ctx, relay, filter)
 		if err != nil {
 			return false
 		}
@@ -332,7 +332,7 @@ func (wrapper *Wrapper) SearchProfileByNpub(ctx context.Context, npub string) (d
 
 	var m sync.Map
 	wrapper.Do(ctx, db.Relay{Read: true}, func(ctx context.Context, relay *nostr.Relay) bool {
-		evs, err := relay.QuerySync(ctx, filter)
+		evs, err := wrapper.querySync(ctx, relay, filter)
 		if err != nil {
 			return false
 		}
@@ -368,7 +368,7 @@ func (wrapper *Wrapper) GetMetaData(ctx context.Context) (db.Event, error) {
 
 	var m sync.Map
 	wrapper.Do(ctx, db.Relay{Read: true}, func(ctx context.Context, relay *nostr.Relay) bool {
-		evs, err := relay.QuerySync(ctx, filter)
+		evs, err := wrapper.querySync(ctx, relay, filter)
 		if err != nil {
 			return false
 		}
@@ -452,7 +452,7 @@ func (wrapper *Wrapper) DoPublishMetaData(ctx context.Context, user *db.Profile)
 
 	var success atomic.Int64
 	wrapper.Do(ctx, db.Relay{Write: true}, func(ctx context.Context, relay *nostr.Relay) bool {
-		err := relay.Publish(ctx, ev)
+		err := wrapper.publish(ctx, relay, ev)
 		if err != nil {
 			slog.Error(relay.URL, "error", err)
 		} else {
