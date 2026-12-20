@@ -300,7 +300,7 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 	ev.Content = strings.ReplaceAll(ev.Content, "<br>", "\n")
 	ev.Content = strings.ReplaceAll(ev.Content, "<br/>", "\n")
 
-	var Garbage bool = false
+	var Garbage = false
 	for _, f := range st.Filter {
 		matched, _ := regexp.MatchString(f, ev.Content)
 		if matched {
@@ -548,7 +548,6 @@ func (st *Storage) GetNewNotesCount(ctx context.Context, feedContext string, opt
 	}
 	return count, nil
 }
-
 
 type NotesAndProfiles struct {
 	ID             uint64          `gorm:"type:bigint"`
@@ -866,14 +865,14 @@ func (st *Storage) parseReferences(note *Event) string {
 	note.Refs.Profile = make(map[string]*Profile, 0)
 	note.Refs.Event = make(map[string]*nostr.Event, 0)
 
-	var content string = note.Event.Content
+	var content = note.Event.Content
 	for _, ref := range refs {
 		if ref.Profile != nil {
 			pubkey := ref.Profile.PublicKey
 			if len(pubkey) == 64 {
 				if profile, err := st.FindProfile(context.TODO(), pubkey); err == nil && profile.Name.String != "" {
 					//content = event.Content[:ref.Start] + "[~" + profile.Name + "~]" + event.Content[ref.End:]
-					content = strings.Replace(content, ref.Text, "[~["+profile.Pubkey+"]~]", -1)
+					content = strings.ReplaceAll(content, ref.Text, "[~["+profile.Pubkey+"]~]")
 					note.Refs.Profile[profile.Pubkey] = &Profile{
 						Name:        profile.Name,
 						About:       profile.About,
@@ -894,13 +893,13 @@ func (st *Storage) parseReferences(note *Event) string {
 			if len(ref.Event.ID) == 64 {
 				refEv, err := st.FindRawEvent(context.Background(), ref.Event.ID)
 				if err == nil && refEv != nil {
-					content = strings.Replace(content, ref.Text, "[~~["+refEv.Event.ID+"]~~]", -1)
+					content = strings.ReplaceAll(content, ref.Text, "[~~["+refEv.Event.ID+"]~~]")
 					note.Refs.Event[refEv.Event.ID] = refEv.Event
 
 					//content = event.Content[:ref.Start] + "[~" + refEv.Content[0:end] + "~]" + event.Content[ref.End:]
 				}
 				if refEv == nil || err == sql.ErrNoRows {
-					content = strings.Replace(content, ref.Text, "[~~["+ref.Text[0:40]+"....]~~]", -1)
+					content = strings.ReplaceAll(content, ref.Text, "[~~["+ref.Text[0:40]+"....]~~]")
 					//content = event.Content[:ref.Start] + "[~" + ref.Text[0:40] + "....~]" + event.Content[ref.End:]
 				}
 			}

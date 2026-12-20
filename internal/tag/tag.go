@@ -40,8 +40,8 @@ func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string
 		if len(tag) == 0 {
 			continue
 		}
-		switch {
-		case tag[0] == "e":
+		switch tag[0] {
+		case "e":
 			if len(tag) < 2 || len(tag[1]) != 64 {
 				continue
 			} else {
@@ -57,7 +57,7 @@ func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string
 				isRoot = false
 				hasRootOrReplyTag = true
 			}
-		case tag[0] == "p":
+		case "p":
 			if len(tag) < 2 || len(tag[1]) != 64 {
 				log.Println("Tag:: P# tag not valid: ", tag)
 				continue

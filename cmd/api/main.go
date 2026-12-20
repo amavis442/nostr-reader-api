@@ -69,7 +69,7 @@ func main() {
 	}()
 
 	devMode := false
-	var cleanStorage bool = false
+	var cleanStorage = false
 
 	helpPtr := flag.Bool("h", false, "Show help dialog")
 	modePtr := flag.Bool("dev", false, "Run in dev mode?")
@@ -131,7 +131,7 @@ func main() {
 	slog.Info(fmt.Sprintf("Your public key is: %s", cfg.Nostr.PubKey))
 	slog.Info(fmt.Sprintf("Your npub is: %s", cfg.Nostr.Npub))
 
-	var ctx context.Context = context.Background()
+	var ctx = context.Background()
 	var nostrWrapper wrapper.Wrapper
 
 	nostrWrapper.SetConfig(cfg.Nostr)

@@ -374,7 +374,7 @@ func (c *Controller) StartSync() http.HandlerFunc {
 		}
 
 		// Todo build check for ttl so user data is not refreshed every time.
-		var tresholdTime int64 = time.Now().Unix() - 60*60*24
+		var tresholdTime = time.Now().Unix() - 60*60*24
 
 		pubkeys, _ = c.Db.CheckProfiles(ctx, pubkeys, tresholdTime)
 		// Last but not least, try to get the user metadata and persist it.
@@ -414,7 +414,7 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 
 		log.Println("Sync event with Id: ", j.ID)
-		var tagMap nostr.TagMap = make(nostr.TagMap, 0)
+		var tagMap = make(nostr.TagMap, 0)
 		tagMap["e"] = []string{j.ID}
 		filter := nostr.Filter{
 			Tags:  tagMap,

@@ -134,7 +134,7 @@ func (wrapper *Wrapper) DoReply(content string, replyEv db.Event) (db.Event, err
 	ev.Event.Kind = nostr.KindTextNote
 	ev.Event.Content = content
 
-	var hasRootTag bool = false
+	var hasRootTag = false
 
 	// We reply to the root of the Thread
 	if len(replyETags) == 0 {
@@ -257,7 +257,7 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 // empty filter when createdAt is less than a minute ago, so the relays are not
 // asked again right after a sync.
 func (wrapper *Wrapper) GetEventData(createdAt int64, withOffset bool) nostr.Filter {
-	var createdAtOffset int64 = time.Now().Unix() - 60
+	var createdAtOffset = time.Now().Unix() - 60
 	if createdAt < 1 {
 		createdAt = createdAtOffset
 	}
@@ -265,7 +265,7 @@ func (wrapper *Wrapper) GetEventData(createdAt int64, withOffset bool) nostr.Fil
 		log.Printf("Time lapse is to short for getting new data %d %d", createdAt, createdAtOffset)
 		return nostr.Filter{}
 	}
-	var timeStamp nostr.Timestamp = nostr.Timestamp(createdAt + 1)
+	var timeStamp = nostr.Timestamp(createdAt + 1)
 
 	filter := nostr.Filter{
 		Kinds: []int{nostr.KindTextNote, nostr.KindReaction, nostr.KindArticle, nostr.KindDeletion, nostr.KindProfileMetadata, nostr.KindRecommendServer, 2003, 2004, 9802},

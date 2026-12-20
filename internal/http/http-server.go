@@ -64,7 +64,7 @@ func (s *HttpServer) Start() {
 	c.Nostr = s.Nostr
 	c.MaxNoteAge = s.MaxNoteAge
 
-	var port string = "8080"
+	var port = "8080"
 	if s.Server.Port > 0 {
 		port = fmt.Sprint(s.Server.Port)
 	}
