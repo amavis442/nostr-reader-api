@@ -29,6 +29,6 @@ build:
 
 run:
 	go run ./cmd/api
- 
+
 clean:
 	$(RMDIR) $(BIN_DIR)

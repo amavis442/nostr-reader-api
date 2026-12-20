@@ -20,5 +20,5 @@
 	    "privatekey": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
         "nip05": "https://nostrcheck.me/"
     },
-    "filter": [] 
+    "filter": []
 }

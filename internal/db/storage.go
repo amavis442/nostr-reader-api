@@ -926,11 +926,11 @@ func (st *Storage) getChildren(ctx context.Context, eventMap map[string]Event) e
 	 */
 
 	tx := st.GormDB.WithContext(ctx).Table("notes").
-		Select(`trees.root_event_id, trees.reply_event_id, notes.id, notes.event_id, notes.pubkey, notes.kind, notes.event_created_at, 
+		Select(`trees.root_event_id, trees.reply_event_id, notes.id, notes.event_id, notes.pubkey, notes.kind, notes.event_created_at,
 		notes.content, notes.tags_full::json, notes.sig, notes.etags, notes.ptags,
 		profiles.name, profiles.about , profiles.picture,
-		profiles.website, profiles.nip05, profiles.lud16, profiles.display_name, 
-		CASE WHEN length(follows.pubkey) > 0 THEN TRUE ELSE FALSE END followed, 
+		profiles.website, profiles.nip05, profiles.lud16, profiles.display_name,
+		CASE WHEN length(follows.pubkey) > 0 THEN TRUE ELSE FALSE END followed,
 		CASE WHEN length(bookmarks.event_id) > 0 THEN TRUE ELSE FALSE END bookmarked`).
 		Joins("JOIN trees ON (trees.event_id = notes.event_id)").
 		Joins("LEFT JOIN profiles ON (profiles.pubkey = notes.pubkey)").
@@ -1123,10 +1123,10 @@ func (st *Storage) GetInbox(ctx context.Context, context string, p *Pagination, 
 // FindEvent returns the note with event id id, with its author's profile and
 // its replies. When no note is found the returned Event has an empty id.
 func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
-	var qry = `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.tags_full::json, e.sig, e.etags, e.ptags, 
+	var qry = `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.tags_full::json, e.sig, e.etags, e.ptags,
 	u.name, u.about , u.picture, u.website, u.nip05, u.lud16, u.display_name
-	FROM notes e LEFT JOIN profiles u ON (u.pubkey = e.pubkey ) 
-	LEFT JOIN blocks b on (b.pubkey = e.pubkey) 
+	FROM notes e LEFT JOIN profiles u ON (u.pubkey = e.pubkey )
+	LEFT JOIN blocks b on (b.pubkey = e.pubkey)
 	WHERE e.event_id = $1`
 	//qry = qry + "'" + id + "'"
 	log.Println("Query:: ", qry)
@@ -1157,10 +1157,10 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 	event.RootId = event.Event.ID
 	event.Children = make(map[string]*Event, 0)
 
-	treeQry := `SELECT t.root_event_id, t.reply_event_id, 
-	e.id, e.event_id, e.pubkey, e.kind, e.event_created_at, e.content,e.tags_full::json,e.sig, 
+	treeQry := `SELECT t.root_event_id, t.reply_event_id,
+	e.id, e.event_id, e.pubkey, e.kind, e.event_created_at, e.content,e.tags_full::json,e.sig,
 	e.etags, e.ptags , u.name, u.about , u.picture,
-	u.website, u.nip05, u.lud16, u.display_name, 
+	u.website, u.nip05, u.lud16, u.display_name,
 	CASE WHEN length(f.pubkey) > 0 THEN TRUE ELSE FALSE end followed,
 	CASE WHEN length(bm.event_id) > 0 THEN TRUE ELSE FALSE end bookmarked
 	FROM trees t, notes e
@@ -1246,7 +1246,7 @@ func (st *Storage) FindEvent(ctx context.Context, id string) (Event, error) {
 // note.
 func (st *Storage) FindRawEvent(ctx context.Context, id string) (*Event, error) {
 	var qry = `SELECT e.event_id, e.pubkey, e.kind, e.event_created_at, e.content, e.sig, e.tags_full::json
-	FROM notes e 
+	FROM notes e
 	WHERE e.event_id = $1`
 
 	event := Event{}
