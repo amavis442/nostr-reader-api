@@ -10,8 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gobwas/ws"
-	"github.com/gobwas/ws/wsutil"
+	"github.com/coder/websocket"
 	"github.com/nbd-wtf/go-nostr"
 )
 
@@ -40,22 +39,23 @@ func newAuthRelay(t *testing.T) (*authRelay, *httptest.Server) {
 }
 
 func (r *authRelay) serve(w http.ResponseWriter, req *http.Request) {
-	conn, _, _, err := ws.UpgradeHTTP(req, w)
+	conn, err := websocket.Accept(w, req, nil)
 	if err != nil {
-		r.t.Errorf("upgrade: %v", err)
+		r.t.Errorf("accept: %v", err)
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.CloseNow() }()
+	ctx := req.Context()
 
 	send := func(msg ...any) {
 		b, _ := json.Marshal(msg)
-		_ = wsutil.WriteServerText(conn, b)
+		_ = conn.Write(ctx, websocket.MessageText, b)
 	}
 	send("AUTH", testChallenge)
 
 	authed := false
 	for {
-		data, err := wsutil.ReadClientText(conn)
+		_, data, err := conn.Read(ctx)
 		if err != nil {
 			return
 		}
