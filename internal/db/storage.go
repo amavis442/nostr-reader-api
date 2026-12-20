@@ -22,7 +22,6 @@ import (
 	"github.com/lib/pq"
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/nbd-wtf/go-nostr"
-	"github.com/nbd-wtf/go-nostr/nip27"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -872,13 +871,13 @@ func (st *Storage) procesEventRows(ctx context.Context, rows *[]NotesAndProfiles
 }
 
 func (st *Storage) parseReferences(ctx context.Context, note *Event) string {
-	refs := nip27.ParseReferences(*note.Event)
+	refs := parseMentions(note.Event.Content)
 	note.Refs = Refs{}
 	note.Refs.Profile = make(map[string]*Profile, 0)
 	note.Refs.Event = make(map[string]*nostr.Event, 0)
 
 	content := note.Event.Content
-	for ref := range refs {
+	for _, ref := range refs {
 		if pp, ok := ref.Pointer.(nostr.ProfilePointer); ok {
 			pubkey := pp.PublicKey
 			if len(pubkey) == 64 {

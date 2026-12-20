@@ -6,14 +6,12 @@ import (
 
 	"github.com/nbd-wtf/go-nostr"
 	"github.com/nbd-wtf/go-nostr/nip19"
-	"github.com/nbd-wtf/go-nostr/nip27"
 )
 
-// TestParseReferencesPointerTypes pins the part of nip27.ParseReferences that
-// parseReferences relies on: profile mentions come back as a
+// TestParseMentions checks that profile mentions come back as a
 // nostr.ProfilePointer value and note mentions as a nostr.EventPointer value,
-// with the full mention as Text.
-func TestParseReferencesPointerTypes(t *testing.T) {
+// with the full mention as Text, which is what parseReferences relies on.
+func TestParseMentions(t *testing.T) {
 	pk, err := nostr.GetPublicKey(nostr.GeneratePrivateKey())
 	if err != nil {
 		t.Fatal(err)
@@ -36,11 +34,7 @@ func TestParseReferencesPointerTypes(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			ev := nostr.Event{Content: "hi " + tt.mention + " bye"}
-			var refs []nip27.Reference
-			for ref := range nip27.ParseReferences(ev) {
-				refs = append(refs, ref)
-			}
+			refs := parseMentions("hi " + tt.mention + " bye")
 			if len(refs) != 1 {
 				t.Fatalf("got %d references, want 1", len(refs))
 			}
@@ -60,6 +54,15 @@ func TestParseReferencesPointerTypes(t *testing.T) {
 				t.Errorf("Pointer = %#v, want EventPointer for %s", ref.Pointer, id)
 			}
 		})
+	}
+}
+
+// TestParseMentionsSkipsInvalid checks that mentions that do not decode and
+// legacy #[n] mentions are left out.
+func TestParseMentionsSkipsInvalid(t *testing.T) {
+	content := "nostr:npub1invalid nostr:note1qqqq #[0] npub1 without prefix"
+	if got := parseMentions(content); len(got) != 0 {
+		t.Errorf("parseMentions(%q) = %#v, want none", content, got)
 	}
 }
 
