@@ -1234,6 +1234,12 @@ func (c *Controller) GetMetaData() http.HandlerFunc {
 			render.JSON(w, r, response)
 			return
 		}
+		if event.Event == nil {
+			response.Status = "error"
+			response.Message = "no profile metadata found on the read relays"
+			render.JSON(w, r, response)
+			return
+		}
 
 		err = c.Db.SaveProfiles(ctx, []*db.Event{&event})
 		if err != nil {
