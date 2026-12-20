@@ -1,0 +1,27 @@
+# PostgreSQL 19 for storing the nostr notes.
+# Copy .env.dist to .env and set your own password before the first start.
+services:
+  postgres:
+    image: postgres:19
+    container_name: nostr-reader-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nostr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-nostr}
+    ports:
+      # Only reachable from this machine; the API connects to localhost:5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Since PostgreSQL 18 the image keeps PGDATA in /var/lib/postgresql/<major>/docker,
+      # so the volume is mounted one level up. This also makes later major upgrades
+      # (pg_upgrade --link) possible inside the same volume.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
