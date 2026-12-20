@@ -45,6 +45,9 @@ func routes(c *Controller, port string, cfg *ServerConfig) *chi.Mux {
 
 	router.Get("/api/getnewnotescount", c.GetNewNotesCount())
 
+	// Fetch new events from the relays now instead of waiting for the interval sync.
+	router.Get("/api/sync", c.StartSync())
+
 	router.Get("/api/notes/caught-up", c.GetCaughtUp())
 	router.Post("/api/notes/caught-up", c.MarkCaughtUp())
 
@@ -67,6 +70,7 @@ func routes(c *Controller, port string, cfg *ServerConfig) *chi.Mux {
 	 */
 	router.Post("/api/bookmark", c.AddBookMark())
 	router.Post("/api/removebookmark", c.RemoveBookMark())
+	router.Get("/api/getbookmarked", c.GetBookMarked())
 
 	/**
 	 * Relay settings

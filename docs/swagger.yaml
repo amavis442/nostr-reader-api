@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   db.Profile:
     properties:
@@ -68,8 +69,19 @@ definitions:
       status:
         type: string
     type: object
+host: localhost:8080
 info:
-  contact: {}
+  contact:
+    email: support@swaggerouter.io
+    name: API Support
+    url: http://www.swaggerouter.io/support
+  description: Nostr Reader Api.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swaggerouter.io/terms/
+  title: Nostr Reader API
+  version: "1.0"
 paths:
   /api/addrelay:
     post:
@@ -207,6 +219,61 @@ paths:
       summary: Follow a user
       tags:
       - user
+  /api/getbookmarked:
+    get:
+      consumes:
+      - application/json
+      description: 'Returns one page of bookmarked notes. The context parameter is
+        ignored: this endpoint always returns the bookmark feed.'
+      parameters:
+      - description: Unix timestamp cursor (event_created_at); 0 loads the latest
+          page
+        in: query
+        name: cursor
+        type: integer
+      - description: Pagination direction
+        enum:
+        - next
+        - prev
+        in: query
+        name: direction
+        type: string
+      - default: 10
+        description: Results per page
+        in: query
+        name: per_page
+        type: integer
+      - default: false
+        description: Force refresh ignoring cache
+        in: query
+        name: renew
+        type: boolean
+      - description: Since timestamp
+        in: query
+        name: since
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.Response'
+        "400":
+          description: error
+          schema:
+            type: string
+        "404":
+          description: error
+          schema:
+            type: string
+        "500":
+          description: error
+          schema:
+            type: string
+      summary: Retrieve bookmarked notes
+      tags:
+      - bookmark
   /api/getfollowed:
     get:
       consumes:
@@ -284,33 +351,6 @@ paths:
       summary: Retrieve inbox notes
       tags:
       - notes
-  /api/getlastseenid:
-    get:
-      consumes:
-      - application/json
-      description: Last seen note id
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/http.Response'
-        "400":
-          description: error
-          schema:
-            type: string
-        "404":
-          description: error
-          schema:
-            type: string
-        "500":
-          description: error
-          schema:
-            type: string
-      summary: Last seen note id
-      tags:
-      - notes
   /api/getmetadata:
     get:
       consumes:
@@ -342,7 +382,8 @@ paths:
     get:
       consumes:
       - application/json
-      description: Returns the number of notes newer than the last seen note id
+      description: Returns the number of notes newer than the stored read watermark
+        for the given context
       parameters:
       - description: Feed context
         enum:
@@ -537,6 +578,63 @@ paths:
       summary: Get relays
       tags:
       - relay
+  /api/notes/caught-up:
+    get:
+      consumes:
+      - application/json
+      description: Returns the event_created_at timestamp that was last stored as
+        the read watermark for the given context.
+      parameters:
+      - description: Feed context
+        enum:
+        - follow
+        - bookmark
+        - global
+        in: query
+        name: context
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.Response'
+        "500":
+          description: error
+          schema:
+            type: string
+      summary: Get read watermark
+      tags:
+      - notes
+    post:
+      consumes:
+      - application/json
+      description: Stores the current MAX(event_created_at) for the given context
+        as the read watermark. Call this when paginating forward yields no more notes.
+      parameters:
+      - description: Feed context
+        enum:
+        - follow
+        - bookmark
+        - global
+        in: query
+        name: context
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.Response'
+        "500":
+          description: error
+          schema:
+            type: string
+      summary: Mark feed as caught up
+      tags:
+      - notes
   /api/publish:
     post:
       consumes:
@@ -701,6 +799,27 @@ paths:
       summary: Publish your profile data
       tags:
       - profile
+  /api/sync:
+    get:
+      consumes:
+      - application/json
+      description: Fetches new events from the relays since the newest stored note
+        and saves them, then refreshes the profiles of their authors. Message holds
+        the sync hash (Unix time of the sync).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.Response'
+        "500":
+          description: error
+          schema:
+            type: string
+      summary: Sync notes from the relays
+      tags:
+      - notes
   /api/unfollowuser:
     post:
       consumes:
