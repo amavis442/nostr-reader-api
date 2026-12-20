@@ -142,8 +142,8 @@ func (wrapper *Wrapper) DoReply(content string, replyEv db.Event) (db.Event, err
 
 	// We reply to the root of the Thread
 	if len(replyETags) == 0 {
-		ev.Event.Tags = ev.Event.Tags.AppendUnique(nostr.Tag{"e", replyEv.Event.ID, "", "root"})
-		ev.Event.Tags = ev.Event.Tags.AppendUnique(nostr.Tag{"p", replyEv.Event.PubKey})
+		ev.Event.Tags = appendUniqueTag(ev.Event.Tags, nostr.Tag{"e", replyEv.Event.ID, "", "root"})
+		ev.Event.Tags = appendUniqueTag(ev.Event.Tags, nostr.Tag{"p", replyEv.Event.PubKey})
 	}
 
 	// We reply to a reply which should have tags
@@ -151,24 +151,24 @@ func (wrapper *Wrapper) DoReply(content string, replyEv db.Event) (db.Event, err
 		for _, tag := range replyEv.Event.Tags {
 			if tag[0] == "e" && len(tag) > 2 {
 				if tag[3] == "root" {
-					ev.Event.Tags = ev.Event.Tags.AppendUnique(nostr.Tag{tag[0], tag[1], tag[2], "root"})
+					ev.Event.Tags = appendUniqueTag(ev.Event.Tags, nostr.Tag{tag[0], tag[1], tag[2], "root"})
 					hasRootTag = true
 				}
 			}
 
 			if tag[0] == "p" {
-				ev.Event.Tags = ev.Event.Tags.AppendUnique(tag)
+				ev.Event.Tags = appendUniqueTag(ev.Event.Tags, tag)
 			}
 		}
 		// For the clients that do not use the root/reply tags which is a rubbish
 		if !hasRootTag && len(replyETags) > 0 {
-			ev.Event.Tags = ev.Event.Tags.AppendUnique(nostr.Tag{"e", replyETags[0][1], "", "root"})
+			ev.Event.Tags = appendUniqueTag(ev.Event.Tags, nostr.Tag{"e", replyETags[0][1], "", "root"})
 			hasRootTag = true
 		}
 		if hasRootTag && len(replyETags) > 0 {
-			ev.Event.Tags = ev.Event.Tags.AppendUnique(nostr.Tag{"e", replyEv.Event.ID, "", "reply"})
+			ev.Event.Tags = appendUniqueTag(ev.Event.Tags, nostr.Tag{"e", replyEv.Event.ID, "", "reply"})
 		}
-		ev.Event.Tags = ev.Event.Tags.AppendUnique(nostr.Tag{"p", replyEv.Event.PubKey})
+		ev.Event.Tags = appendUniqueTag(ev.Event.Tags, nostr.Tag{"p", replyEv.Event.PubKey})
 	}
 
 	if err := ev.Event.Sign(wrapper.Cfg.PrivateKey); err != nil {
@@ -478,4 +478,13 @@ func (wrapper *Wrapper) UpdateRelays(relays []db.Relay) {
 	for _, relay := range relays {
 		wrapper.Cfg.Relays[relay.URL] = db.Relay{Read: relay.Read, Write: relay.Write, Search: relay.Search}
 	}
+}
+
+// appendUniqueTag appends tag to tags unless tags already has a tag with the
+// same key and value.
+func appendUniqueTag(tags nostr.Tags, tag nostr.Tag) nostr.Tags {
+	if len(tag) >= 2 && tags.FindWithValue(tag[0], tag[1]) != nil {
+		return tags
+	}
+	return append(tags, tag)
 }
