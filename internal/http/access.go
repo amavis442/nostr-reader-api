@@ -1,5 +1,3 @@
-// ABOUTME: IP allowlist middleware for the API. Loopback is always permitted;
-// ABOUTME: any other client IP must appear in the configured allowlist.
 package http
 
 import (

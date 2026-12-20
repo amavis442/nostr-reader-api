@@ -46,7 +46,9 @@ type HTMLMeta struct {
 	Favicons    []string `json:"favicons"`
 }
 
-// HandleURL check it and validations
+// HandleURL validates url and returns it, with "http://" added when it has no
+// scheme. It returns an error, and the error text as the string, when url is
+// empty, cannot be parsed or has a scheme other than http or https.
 func HandleURL(url string) (string, error) {
 	var msg string
 	if url == "" {
@@ -70,19 +72,26 @@ func HandleURL(url string) (string, error) {
 	return url, nil
 }
 
-// Message function structure response
+// Message returns a response map with data, message, status and
+// current_time (the current Unix time).
 func Message(data interface{}, message string, status bool) map[string]interface{} {
 	now := time.Now()
 	return map[string]interface{}{"data": data, "status": status, "message": message, "current_time": now.Unix()}
 }
 
-// Respond function send response as json
+// Respond writes data to w as JSON with a Content-Type of application/json.
+// Encoding errors are ignored.
 func Respond(w http.ResponseWriter, data map[string]interface{}) {
 	w.Header().Add("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(data)
 }
 
-// URLPreview function for main page
+// URLPreview fetches url and returns a map with url, status ("ok" or
+// "error"), respcode, error and data. For an image data only holds the media
+// and content type; for any other page data is the HTMLMeta from Extract.
+// Connections to non-public addresses are refused, also after redirects. It
+// returns an error when url is empty, the request fails or times out, or the
+// response status is not 200.
 func URLPreview(ctx context.Context, url string) (map[string]interface{}, error) {
 	const ConnectMaxWaitTime = 1 * time.Second
 	//const RequestMaxWaitTime = 5 * time.Second
@@ -155,7 +164,9 @@ func URLPreview(ctx context.Context, url string) (map[string]interface{}, error)
 	return data, nil
 }
 
-// Extract html meta tags
+// Extract reads an HTML document and returns its Open Graph title,
+// description, images, site name and type, and the shortcut icons from its
+// link tags.
 func Extract(resp io.Reader) (hm HTMLMeta) {
 	z := html.NewTokenizer(resp)
 

@@ -119,10 +119,11 @@ func (c *Controller) parseUrlParams(r *http.Request) PageRequest {
 	return p
 }
 
-/**
-* The API requests
- */
-// GetNotes godoc
+// GetNotes returns a handler that writes one page of notes as a JSON Response
+// with ResponseEventData. The context query parameter picks the feed: follow
+// (default), global or bookmark; refresh and refresh.global are the follow and
+// global feeds. Status is "empty" when the page has no notes.
+//
 // @Summary      Retrieve stored Notes
 // @Description  get Notes
 // @Tags         notes
@@ -238,7 +239,10 @@ func (c *Controller) renderNotes(ctx context.Context, w http.ResponseWriter, r *
 	render.JSON(w, r, response)
 }
 
-// GetInbox godoc
+// GetInbox returns a handler that writes one page of notes from threads the
+// user (Controller.Pubkey) took part in, as a JSON Response with
+// ResponseEventData.
+//
 // @Summary      Retrieve inbox notes
 // @Description  Returns notes from threads the authenticated user has participated in
 // @Tags         notes
@@ -282,7 +286,9 @@ func (c *Controller) GetInbox() http.HandlerFunc {
 	}
 }
 
-// GetNotifications godoc
+// GetNotifications returns a handler that writes one page of notes that
+// mention or reply to the user, as a JSON Response with ResponseEventData.
+//
 // @Summary      Retrieve notifications
 // @Description  Returns notes that mention or reply to the authenticated user
 // @Tags         notes
@@ -386,6 +392,9 @@ func (c *Controller) StartSync() http.HandlerFunc {
 	}
 }
 
+// SyncNote returns a handler that asks the relays for one event that refers to
+// the event id in the JSON body, stores what it gets and writes the stored
+// event with that id. Message holds the sync hash. The handler is not routed.
 func (c *Controller) SyncNote() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -432,7 +441,9 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 	}
 }
 
-// BlockUser godoc
+// BlockUser returns a handler that puts the pubkey from the JSON body on the
+// block list. Status is always "ok"; an invalid body makes the handler panic.
+//
 // @Summary      Block an annoying user
 // @Description  Block user
 // @Tags         user
@@ -474,7 +485,11 @@ func (c *Controller) BlockUser() http.HandlerFunc {
 	}
 }
 
-// Follow godoc
+// Follow returns a handler that follows the pubkey from the JSON body, which
+// may be hex or an npub. This is stored locally only; no contact list is
+// published. Status is "error" when storing fails; an invalid body or npub
+// makes the handler panic.
+//
 // @Summary      Follow a user
 // @Description  Follow a user
 // @Tags         user
@@ -530,7 +545,10 @@ func (c *Controller) Follow() http.HandlerFunc {
 	}
 }
 
-// Unfollow godoc
+// Unfollow returns a handler that stops following the hex pubkey from the JSON
+// body. Status is "error" when storing fails; an invalid body makes the
+// handler panic.
+//
 // @Summary      Unfollow a user
 // @Description  UnFollow a user
 // @Tags         user
@@ -576,7 +594,9 @@ func (c *Controller) Unfollow() http.HandlerFunc {
 	}
 }
 
-// GetFollowedProfiles godoc
+// GetFollowedProfiles returns a handler that writes the profiles of all
+// followed users as a JSON Response.
+//
 // @Summary      Profiles of the followed users
 // @Description  Profiles of the followed users
 // @Tags         user
@@ -610,7 +630,10 @@ func (c *Controller) GetFollowedProfiles() http.HandlerFunc {
 	}
 }
 
-// AddBookMark godoc
+// AddBookMark returns a handler that bookmarks the note whose event id is in
+// the JSON body. Status is "error" when storing fails; an invalid body makes
+// the handler panic.
+//
 // @Summary      Bookmark a note
 // @Description  Bookmark a note
 // @Tags         bookmark
@@ -657,7 +680,10 @@ func (c *Controller) AddBookMark() http.HandlerFunc {
 	}
 }
 
-// RemoveBookMark godoc
+// RemoveBookMark returns a handler that removes the bookmark of the note whose
+// event id is in the JSON body. Status is "error" when removing fails; an
+// invalid body makes the handler panic.
+//
 // @Summary      Remove bookmark from note
 // @Description  Remove bookmark from note
 // @Tags         bookmark
@@ -708,7 +734,11 @@ func (c *Controller) RemoveBookMark() http.HandlerFunc {
 	}
 }
 
-// AddRelay godoc
+// AddRelay returns a handler that stores the relay from the JSON body, then
+// answers with the full relay list and hands that list to the nostr wrapper.
+// Status is "error" when storing fails; an invalid body makes the handler
+// panic.
+//
 // @Summary      Add relay
 // @Description  Add relay
 // @Tags         relay
@@ -759,7 +789,11 @@ func (c *Controller) AddRelay() http.HandlerFunc {
 	}
 }
 
-// RemoveRelay godoc
+// RemoveRelay returns a handler that removes the relay with the URL from the
+// JSON body, then answers with the remaining relays and hands that list to the
+// nostr wrapper. Status is "error" when removing fails; an invalid body makes
+// the handler panic.
+//
 // @Summary      Remove relay
 // @Description  Remove relay
 // @Tags         relay
@@ -808,7 +842,9 @@ func (c *Controller) RemoveRelay() http.HandlerFunc {
 	}
 }
 
-// GetRelays godoc
+// GetRelays returns a handler that writes all stored relays as a JSON
+// Response.
+//
 // @Summary      Get relays
 // @Description  Get relays
 // @Tags         relay
@@ -842,7 +878,11 @@ func (c *Controller) GetRelays() http.HandlerFunc {
 	}
 }
 
-// GetNewNotesCount godoc
+// GetNewNotesCount returns a handler that counts the notes of the feed in the
+// context query parameter (the follow feed when unknown) that are newer than
+// the read watermark stored for that context. Data holds the count as a
+// string, "0" on error.
+//
 // @Summary      Get count of new notes
 // @Description  Returns the number of notes newer than the stored read watermark for the given context
 // @Tags         notes
@@ -904,7 +944,10 @@ func (c *Controller) GetNewNotesCount() http.HandlerFunc {
 	}
 }
 
-// MarkCaughtUp godoc
+// MarkCaughtUp returns a handler that stores the newest event_created_at of
+// the feed in the context query parameter (follow when empty) as its read
+// watermark.
+//
 // @Summary      Mark feed as caught up
 // @Description  Stores the current MAX(event_created_at) for the given context as the read watermark. Call this when paginating forward yields no more notes.
 // @Tags         notes
@@ -946,7 +989,10 @@ func (c *Controller) MarkCaughtUp() http.HandlerFunc {
 	}
 }
 
-// GetCaughtUp godoc
+// GetCaughtUp returns a handler that writes the read watermark of the feed in
+// the context query parameter (follow when empty). Without a stored watermark
+// Data is the time 24 hours ago.
+//
 // @Summary      Get read watermark
 // @Description  Returns the event_created_at timestamp that was last stored as the read watermark for the given context.
 // @Tags         notes
@@ -981,6 +1027,9 @@ func (c *Controller) GetCaughtUp() http.HandlerFunc {
 	}
 }
 
+// SearchEvent returns a handler that writes the event with the id in the JSON
+// body. When it is not stored yet it is fetched from the relays and stored
+// first. The handler is not routed.
 func (c *Controller) SearchEvent() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
@@ -1027,9 +1076,10 @@ func (c *Controller) SearchEvent() http.HandlerFunc {
 	}
 }
 
-/**
- * Need an easy way to cancel this request when a new nextpage or refreshpage comes in
- */
+// PreviewLink returns a handler that writes the URLPreview result for the
+// first line of the URL in the JSON body. The fetch is given 2 seconds. An
+// invalid body makes the handler panic.
+// TODO: cancel this request when a new next or refresh page comes in.
 func (c *Controller) PreviewLink() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
@@ -1056,7 +1106,12 @@ func (c *Controller) PreviewLink() http.HandlerFunc {
 	}
 }
 
-// Publish godoc
+// Publish returns a handler that signs the message from the JSON body as a new
+// note, or as a reply when event_id is set, stores it and broadcasts it to the
+// relays. It answers before the broadcast finishes but returns only after both
+// are done. Data holds the signed event as a JSON string; an invalid body
+// makes the handler panic.
+//
 // @Summary      Publish a note or reply
 // @Description  Publishes a new note or a reply to an existing note and broadcasts it to relays
 // @Tags         publish
@@ -1150,7 +1205,10 @@ func (c *Controller) Publish() http.HandlerFunc {
 
 }
 
-// GetMetaData godoc
+// GetMetaData returns a handler that fetches the user's profile metadata from
+// the relays, stores it and writes it as a JSON Response. Status is "error"
+// when fetching or storing fails.
+//
 // @Summary      Get your profile data
 // @Description  Fetches the authenticated user's profile metadata from relays
 // @Tags         profile
@@ -1193,7 +1251,10 @@ func (c *Controller) GetMetaData() http.HandlerFunc {
 	}
 }
 
-// SetMetaData godoc
+// SetMetaData returns a handler that publishes the profile in the JSON body as
+// the user's metadata to the relays. The pubkey in the body is replaced by the
+// user's own. An invalid body makes the handler panic.
+//
 // @Summary      Publish your profile data
 // @Description  Publish your profiledata to relays
 // @Tags         profile
@@ -1240,7 +1301,9 @@ func (c *Controller) SetMetaData() http.HandlerFunc {
 	}
 }
 
-// GetProfile godoc
+// GetProfile returns a handler that writes the user's stored profile as a JSON
+// Response. When no profile is stored Data is an empty profile.
+//
 // @Summary      Get your profile data
 // @Description  Get your profile data
 // @Tags         profile
@@ -1272,7 +1335,11 @@ func (c *Controller) GetProfile() http.HandlerFunc {
 	}
 }
 
-// SearchProfiles godoc
+// SearchProfiles returns a handler that searches stored profiles for the q
+// query parameter. An npub is decoded to a hex pubkey first. When nothing is
+// stored it looks the pubkey up on the relays, stores the profile it finds and
+// returns that.
+//
 // @Summary      Search for profiles
 // @Description  Search for profiles
 // @Tags         profile
