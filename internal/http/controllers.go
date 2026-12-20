@@ -362,9 +362,7 @@ func (c *Controller) StartSync() http.HandlerFunc {
 
 		filter := c.Nostr.GetEventData(createdAt, true)
 		evs := c.Nostr.GetEvents(ctx, filter)
-		var pubkeys = make([]string, 0)
-		var err error
-		pubkeys, _, err = c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days)
+		pubkeys, _, err := c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days)
 		if err != nil {
 			response.Status = "error"
 			response.Message = err.Error()
@@ -420,7 +418,9 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 
 		evs := c.Nostr.GetEvents(ctx, filter)
 
-		c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days)
+		if _, _, err := c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days); err != nil {
+			slog.Warn(logger.GetCallerInfo(1)+" cannot save synced events", "error", err.Error())
+		}
 		ev, _ := c.Db.FindEvent(ctx, j.ID)
 
 		log.Println("Need to get it", j.ID, filter)
@@ -439,7 +439,8 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 }
 
 // BlockUser returns a handler that puts the pubkey from the JSON body on the
-// block list. Status is always "ok"; an invalid body makes the handler panic.
+// block list. Status is "error" when storing the block fails; an invalid body
+// makes the handler panic.
 //
 // @Summary      Block an annoying user
 // @Description  Block user
@@ -467,12 +468,15 @@ func (c *Controller) BlockUser() http.HandlerFunc {
 		w.Header().Set("Access-Control-Allow-Origin", "*") // for CORS
 		w.WriteHeader(http.StatusOK)
 
-		c.Db.CreateBlock(ctx, user.Pubkey)
-
 		response := &Response{}
 		response.Status = "ok"
 		response.Message = "Blocked pubkey: " + user.Pubkey
 		response.Data = user.Pubkey
+
+		if err := c.Db.CreateBlock(ctx, user.Pubkey); err != nil {
+			response.Status = "error"
+			response.Message = err.Error()
+		}
 
 		err = json.NewEncoder(w).Encode(response)
 		if err != nil {
@@ -1042,7 +1046,9 @@ func (c *Controller) SearchEvent() http.HandlerFunc {
 
 			evs := c.Nostr.GetEvents(ctx, filter)
 
-			c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days)
+			if _, _, err := c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days); err != nil {
+				slog.Warn(logger.GetCallerInfo(1)+" cannot save found events", "error", err.Error())
+			}
 
 			log.Println("Need to get it", j.ID, filter)
 		}
@@ -1144,8 +1150,7 @@ func (c *Controller) Publish() http.HandlerFunc {
 		var wg sync.WaitGroup
 		wg.Add(1)
 		go func(wg *sync.WaitGroup, c *Controller, postEv *db.Event) {
-			c.Db.SaveNote(ctx, postEv)
-			if err != nil {
+			if _, _, err := c.Db.SaveNote(ctx, postEv); err != nil {
 				slog.Warn(logger.GetCallerInfo(1), "error", err.Error())
 			}
 			wg.Done()
@@ -1324,7 +1329,7 @@ func (c *Controller) GetProfile() http.HandlerFunc {
 // SearchProfiles returns a handler that searches stored profiles for the q
 // query parameter. An npub is decoded to a hex pubkey first. When nothing is
 // stored it looks the pubkey up on the relays, stores the profile it finds and
-// returns that.
+// returns that; when no relay has one, Data stays empty.
 //
 // @Summary      Search for profiles
 // @Description  Search for profiles
@@ -1382,8 +1387,12 @@ func (c *Controller) SearchProfiles() http.HandlerFunc {
 				response.Status = "error"
 				response.Message = err.Error()
 			}
-			if err == nil {
-				c.Db.SaveProfile(ctx, &event)
+			if err == nil && event.Event != nil {
+				if err := c.Db.SaveProfile(ctx, &event); err != nil {
+					slog.Error(err.Error())
+					response.Status = "error"
+					response.Message = err.Error()
+				}
 				profile, _ := c.Db.FindProfile(ctx, event.Event.PubKey)
 				profiles := make([]db.Profile, 0)
 				profiles = append(profiles, profile)
