@@ -73,7 +73,9 @@ func (s *HttpServer) Start() {
 	//router := routes(&c, port)
 
 	// Windows may be missing this
-	mime.AddExtensionType(".js", "application/javascript")
+	if err := mime.AddExtensionType(".js", "application/javascript"); err != nil {
+		slog.Warn("cannot register mime type for .js", "error", err.Error())
+	}
 
 	slog.Info(fmt.Sprint("Server running: http://localhost:" + port))
 

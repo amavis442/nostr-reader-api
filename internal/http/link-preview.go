@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	parse "net/url"
@@ -80,10 +81,12 @@ func Message(data interface{}, message string, status bool) map[string]interface
 }
 
 // Respond writes data to w as JSON with a Content-Type of application/json.
-// Encoding errors are ignored.
+// Encoding errors are logged.
 func Respond(w http.ResponseWriter, data map[string]interface{}) {
 	w.Header().Add("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(data)
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		slog.Error("cannot encode response", "error", err.Error())
+	}
 }
 
 // URLPreview fetches url and returns a map with url, status ("ok" or
@@ -136,7 +139,11 @@ func URLPreview(ctx context.Context, url string) (map[string]interface{}, error)
 	resp, err := client.Do(req)
 
 	if resp != nil {
-		defer resp.Body.Close()
+		defer func() {
+			if err := resp.Body.Close(); err != nil {
+				slog.Warn("cannot close preview response body", "url", url, "error", err.Error())
+			}
+		}()
 	}
 
 	if e, ok := err.(net.Error); ok && e.Timeout() {

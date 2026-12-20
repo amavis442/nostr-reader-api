@@ -42,6 +42,14 @@ func getFireSignalsChannel() chan os.Signal {
 	return c
 }
 
+// closeLogFile closes the log file and reports a failure on stderr, since the
+// log itself can no longer be written to.
+func closeLogFile(f *os.File) {
+	if err := f.Close(); err != nil {
+		fmt.Fprintln(os.Stderr, "cannot close log file:", err)
+	}
+}
+
 func main() {
 	logFile, err := os.OpenFile("log.txt", os.O_CREATE|os.O_APPEND|os.O_RDWR, 0666)
 	if err != nil {
@@ -51,7 +59,7 @@ func main() {
 	log.SetOutput(mw)
 	logger := slog.New(slog.NewJSONHandler(mw, nil))
 	slog.SetDefault(logger)
-	defer logFile.Close()
+	defer closeLogFile(logFile)
 
 	exitChan := getFireSignalsChannel()
 	done := make(chan bool, 1)
@@ -64,7 +72,7 @@ func main() {
 	go func() {
 		<-done
 		fmt.Println("Closing app")
-		logFile.Close()
+		closeLogFile(logFile)
 		os.Exit(0)
 	}()
 

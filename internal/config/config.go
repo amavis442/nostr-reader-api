@@ -48,7 +48,8 @@ func configDir() (string, error) {
 // when it is missing. It derives the public key, nsec and npub from the
 // configured private key, which may be given as hex or as an nsec. It exits
 // the process when the file cannot be read or parsed, and when no private key
-// is set; it returns an error when an nsec cannot be decoded.
+// is set; it returns an error when the directory cannot be created or an nsec
+// cannot be decoded.
 func LoadConfig() (*Config, error) {
 	var cfg Config
 
@@ -58,7 +59,9 @@ func LoadConfig() (*Config, error) {
 	}
 	dir = filepath.Join(dir, "nostr-reader")
 	fp := filepath.Join(dir, "config.json")
-	os.MkdirAll(filepath.Dir(fp), 0700)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
 
 	content, err := os.ReadFile(fp)
 	if err != nil {

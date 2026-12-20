@@ -80,7 +80,9 @@ func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Conte
 				ctx.Done()
 			}
 
-			relay.Close()
+			if err := relay.Close(); err != nil {
+				slog.Debug("cannot close relay connection", "relay", relayUrl, "error", err.Error())
+			}
 		}(&wg, relayUrl, v)
 	}
 	wg.Wait()
