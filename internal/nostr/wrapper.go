@@ -212,7 +212,7 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 
 	wrapper.Do(ctx, db.Relay{Read: true}, func(ctx context.Context, relay *nostr.Relay) bool {
 		evs, err := relay.QuerySync(ctx, filter)
-		slog.Info(fmt.Sprintf("connecting to: %s", relay.URL))
+		slog.Info("connecting to relay", "relay", relay.URL)
 		if err != nil {
 			return true
 		}

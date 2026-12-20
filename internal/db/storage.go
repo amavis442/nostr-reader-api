@@ -170,11 +170,11 @@ func (st *Storage) SaveProfile(ctx context.Context, ev *Event) error {
 	}
 	profile.UpdatedAt.Time = time.Now()
 
-	slog.Info(fmt.Sprintf("SaveProfile() -> Adding or updating profile: pubkey = %s", profile.Pubkey))
+	slog.Info("SaveProfile() -> Adding or updating profile", "pubkey", profile.Pubkey)
 
 	var searchProfile Profile
 	if err := st.GormDB.Model(&Profile{}).Where(Profile{Pubkey: ev.Event.PubKey}).Find(&searchProfile).Error; err != nil {
-		slog.Error(fmt.Sprintf("%s SaveProfile() -> Query error", logger.GetCallerInfo(1)), "pubkey", ev.Event.PubKey, "error", err.Error())
+		slog.Error("SaveProfile() -> Query error", "caller", logger.GetCallerInfo(1), "pubkey", ev.Event.PubKey, "error", err.Error())
 		return err
 	}
 
@@ -365,7 +365,7 @@ func (st *Storage) SaveNote(ctx context.Context, event *Event) (Note, []string, 
 
 	var searchProfile Profile
 	if err := st.GormDB.Model(&Profile{}).Where(Profile{Pubkey: ev.PubKey}).Find(&searchProfile).Error; err != nil {
-		slog.Error(fmt.Sprintf("%s SaveNote() -> Query error", logger.GetCallerInfo(1)), "pubkey", ev.PubKey, "error", err.Error())
+		slog.Error("SaveNote() -> Query error", "caller", logger.GetCallerInfo(1), "pubkey", ev.PubKey, "error", err.Error())
 		return Note{}, nil, err
 	}
 	if searchProfile.ID > 0 {
@@ -1418,7 +1418,7 @@ func (st *Storage) FindProfile(ctx context.Context, pubkey string) (Profile, err
 	var profile Profile
 	err := st.session().WithContext(ctx).Model(&Profile{}).Where("pubkey = ?", pubkey).Find(&profile).Error
 	if err != nil {
-		slog.Error(fmt.Sprintf("FindProfile() -> Query error for pubkey %s", pubkey), "error", err.Error())
+		slog.Error("FindProfile() -> Query error", "pubkey", pubkey, "error", err.Error())
 	}
 
 	return profile, err
@@ -1430,7 +1430,7 @@ func (st *Storage) SearchProfiles(ctx context.Context, searchStr string) (*[]Pro
 	var profile []Profile
 	err := st.GormDB.WithContext(ctx).Model(&Profile{}).Where("pubkey = $1 OR LOWER(name) LIKE LOWER($2)", searchStr, "%"+searchStr+"%").Find(&profile).Error
 	if err != nil {
-		slog.Error(fmt.Sprintf("SearchProfiles() -> Query error for %s", searchStr), "error", err.Error())
+		slog.Error("SearchProfiles() -> Query error", "search", searchStr, "error", err.Error())
 	}
 
 	return &profile, err

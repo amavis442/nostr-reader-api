@@ -144,8 +144,8 @@ func run() int {
 		cfg.MaxNoteAge = &domain.MaxNoteAge{Days: 7}
 	}
 
-	slog.Info(fmt.Sprintf("Your public key is: %s", cfg.Nostr.PubKey))
-	slog.Info(fmt.Sprintf("Your npub is: %s", cfg.Nostr.Npub))
+	slog.Info("your public key", "pubkey", cfg.Nostr.PubKey)
+	slog.Info("your npub", "npub", cfg.Nostr.Npub)
 
 	ctx := context.Background()
 	var nostrWrapper wrapper.Wrapper

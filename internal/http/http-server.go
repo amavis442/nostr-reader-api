@@ -1,7 +1,6 @@
 package http
 
 import (
-	"fmt"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -86,8 +85,7 @@ func (s *Server) Start() {
 
 	err := http.ListenAndServe(":"+port, s.Router)
 	if err != nil {
-		slog.Info(fmt.Sprintf("Could not start http server on this port: %s", port))
-		slog.Error(err.Error())
+		slog.Error("could not start http server", "port", port, "error", err)
 		os.Exit(1)
 	}
 }
