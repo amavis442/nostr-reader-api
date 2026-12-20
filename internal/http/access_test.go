@@ -50,7 +50,7 @@ func TestIPAllowedEmptyListIsLoopbackOnly(t *testing.T) {
 }
 
 func TestIPAllowlistMiddleware(t *testing.T) {
-	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	handler := ipAllowlist([]string{"203.0.113.7"})(next)
@@ -64,7 +64,7 @@ func TestIPAllowlistMiddleware(t *testing.T) {
 		{"203.0.113.8:1234", http.StatusForbidden},
 	}
 	for _, tc := range cases {
-		req := httptest.NewRequest(http.MethodGet, "/api/getrelays", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/getrelays", nil)
 		req.RemoteAddr = tc.remoteAddr
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

@@ -9,6 +9,8 @@ import (
 	"github.com/nbd-wtf/go-nostr"
 )
 
+// EventTree holds the ids of the root note of a thread and of the note an
+// event replies to.
 type EventTree struct {
 	RootTag  string
 	ReplyTag string
@@ -27,7 +29,7 @@ func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string
 
 	if len(ev.PubKey) != 64 {
 		err = errors.New("incorrect pubkey to long. max 64")
-		//fmt.Println("Incorrect pubkey to long max 64: ", ev.PubKey, " Content:", ev.Content)
+		// fmt.Println("Incorrect pubkey to long max 64: ", ev.PubKey, " Content:", ev.Content)
 	}
 	ptags = ptags[:0]
 	etags = etags[:0]
@@ -40,13 +42,12 @@ func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string
 		if len(tag) == 0 {
 			continue
 		}
-		switch {
-		case tag[0] == "e":
+		switch tag[0] {
+		case "e":
 			if len(tag) < 2 || len(tag[1]) != 64 {
 				continue
-			} else {
-				etags = append(etags, tag[1])
 			}
+			etags = append(etags, tag[1])
 			if len(tag) == 4 && tag[3] == "root" {
 				tree.RootTag = tag[1]
 				isRoot = false
@@ -57,15 +58,14 @@ func ProcessTags(ev *nostr.Event, pubkey string) (etags []string, ptags []string
 				isRoot = false
 				hasRootOrReplyTag = true
 			}
-		case tag[0] == "p":
+		case "p":
 			if len(tag) < 2 || len(tag[1]) != 64 {
 				log.Println("Tag:: P# tag not valid: ", tag)
 				continue
-			} else {
-				ptags = append(ptags, tag[1])
-				if tag[1] == pubkey && ev.PubKey != pubkey {
-					hasNotification = true
-				}
+			}
+			ptags = append(ptags, tag[1])
+			if tag[1] == pubkey && ev.PubKey != pubkey {
+				hasNotification = true
 			}
 		default:
 			continue

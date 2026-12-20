@@ -2,7 +2,7 @@ package db
 
 import (
 	"crypto/sha256"
-	"fmt"
+	"encoding/hex"
 )
 
 // contentFingerprint returns the sha256 hex digest of pubkey + content. The
@@ -11,7 +11,7 @@ import (
 // This is the fingerprint for root notes; replies use replyFingerprint.
 func contentFingerprint(pubkey, content string) string {
 	hash := sha256.Sum256([]byte(pubkey + content))
-	return fmt.Sprintf("%x", hash[:])
+	return hex.EncodeToString(hash[:])
 }
 
 // replyFingerprint returns the sha256 hex digest identifying a reply for
@@ -26,5 +26,5 @@ func contentFingerprint(pubkey, content string) string {
 // so free-form content can never be confused with a thread id.
 func replyFingerprint(pubkey, content, rootTag, replyTag string) string {
 	hash := sha256.Sum256([]byte(pubkey + "|" + rootTag + "|" + replyTag + "|" + content))
-	return fmt.Sprintf("%x", hash[:])
+	return hex.EncodeToString(hash[:])
 }

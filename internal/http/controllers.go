@@ -1,13 +1,8 @@
 package http
 
 import (
-	"amavis442/nostr-reader/internal/db"
-	domain "amavis442/nostr-reader/internal/domain"
-	"amavis442/nostr-reader/internal/logger"
-	wrapper "amavis442/nostr-reader/internal/nostr"
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -16,11 +11,18 @@ import (
 	"sync"
 	"time"
 
+	"amavis442/nostr-reader/internal/db"
+	domain "amavis442/nostr-reader/internal/domain"
+	"amavis442/nostr-reader/internal/logger"
+	wrapper "amavis442/nostr-reader/internal/nostr"
+
 	"github.com/go-chi/render"
 	"github.com/nbd-wtf/go-nostr"
 	"github.com/nbd-wtf/go-nostr/nip19"
 )
 
+// Controller holds what the HTTP handlers need: the user's pubkey, the
+// storage, the nostr wrapper and the maximum age of notes to store.
 type Controller struct {
 	Pubkey     string
 	Db         *db.Storage
@@ -28,35 +30,38 @@ type Controller struct {
 	MaxNoteAge *domain.MaxNoteAge
 }
 
-/**
- * I put this here because this will be returned as json for the api
- */
+// Pubkey is a request body that names a pubkey, for blocking and following.
 type Pubkey struct {
 	Pubkey string `json:"pubkey"`
 }
 
+// BookMark is a request body that names the note to bookmark or unbookmark.
 type BookMark struct {
-	EventId string `json:"event_id"`
+	EventID string `json:"event_id"`
 }
 
+// Msg is a request body with a note to publish; EventID is set when it is a
+// reply to that event.
 type Msg struct {
-	Msg      string `json:"msg"`
-	Event_id string `json:"event_id"` // If it is a reply
+	Msg     string `json:"msg"`
+	EventID string `json:"event_id"` // If it is a reply
 }
 
-type Url struct {
-	Url string `json:"url"`
+// URL is a request body that names a URL to preview.
+type URL struct {
+	URL string `json:"url"`
 }
 
 /**
  * Not all events are processed at once and we do not want to miss out on events, so put them in a queque and use FIFO to process.
  */
-//var EventsQueue = make([]nostr.Event, 0)
+// var EventsQueue = make([]nostr.Event, 0)
 
 // var ptagsQueue = make([]string, 0)
-var syncHash string = ""
+var syncHash string
 
-// Send from client API
+// PageRequest is the paging request of the client, read from the query
+// parameters.
 type PageRequest struct {
 	Cursor    uint64 `json:"cursor"`
 	Direction string `json:"direction"`
@@ -82,16 +87,7 @@ type ResponseEventData struct {
 	Events *[]db.Event    `json:"events"`
 }
 
-type ResponseProfile struct {
-	Result map[string]string `json:"result"`
-}
-
-type ResponseRelay struct {
-	Response
-	Relays []db.Relay `json:"relays"`
-}
-
-func (c *Controller) parseUrlParams(r *http.Request) PageRequest {
+func (c *Controller) parseURLParams(r *http.Request) PageRequest {
 	var err error
 	var p PageRequest
 	cursor := r.URL.Query().Get("cursor")
@@ -100,8 +96,8 @@ func (c *Controller) parseUrlParams(r *http.Request) PageRequest {
 	direction := r.URL.Query().Get("direction")
 	p.Direction = direction
 
-	per_page := r.URL.Query().Get("per_page")
-	perpage, _ := strconv.ParseUint(per_page, 10, 64)
+	perPage := r.URL.Query().Get("per_page")
+	perpage, _ := strconv.ParseUint(perPage, 10, 64)
 	p.PerPage = uint(perpage)
 
 	renew := r.URL.Query().Get("renew")
@@ -142,11 +138,10 @@ func (c *Controller) parseUrlParams(r *http.Request) PageRequest {
 // @Router       /api/getnotes [get]
 func (c *Controller) GetNotes() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		p := c.parseUrlParams(r)
+		p := c.parseURLParams(r)
 
 		var options db.Options
 		switch p.Context {
@@ -192,7 +187,7 @@ func (c *Controller) GetBookMarked() http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		p := c.parseUrlParams(r)
+		p := c.parseURLParams(r)
 		options := db.Options{Follow: false, BookMark: true, Renew: p.Renew}
 
 		c.renderNotes(ctx, w, r, p, "bookmark", options)
@@ -259,11 +254,10 @@ func (c *Controller) renderNotes(ctx context.Context, w http.ResponseWriter, r *
 // @Router       /api/getinbox [get]
 func (c *Controller) GetInbox() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		p := c.parseUrlParams(r)
+		p := c.parseURLParams(r)
 
 		pagination := db.Pagination{}
 		pagination.SetCursor(p.Cursor)
@@ -304,11 +298,10 @@ func (c *Controller) GetInbox() http.HandlerFunc {
 // @Router       /api/getnotifications [get]
 func (c *Controller) GetNotifications() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
-		p := c.parseUrlParams(r)
+		p := c.parseURLParams(r)
 
 		pagination := db.Pagination{}
 		pagination.SetCursor(p.Cursor)
@@ -357,24 +350,22 @@ func (c *Controller) StartSync() http.HandlerFunc {
 
 		response := &Response{}
 		response.Status = "ok"
-		syncHash = fmt.Sprint(time.Now().Unix())
+		syncHash = strconv.FormatInt(time.Now().Unix(), 10)
 		response.Message = syncHash
 
-		//EventsQueue = EventsQueue[:0]
+		// EventsQueue = EventsQueue[:0]
 		createdAt := c.Db.GetLastTimeStamp(ctx)
 
 		filter := c.Nostr.GetEventData(createdAt, true)
 		evs := c.Nostr.GetEvents(ctx, filter)
-		var pubkeys = make([]string, 0)
-		var err error
-		pubkeys, _, err = c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days)
+		pubkeys, _, err := c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days)
 		if err != nil {
 			response.Status = "error"
 			response.Message = err.Error()
 		}
 
 		// Todo build check for ttl so user data is not refreshed every time.
-		var tresholdTime int64 = time.Now().Unix() - 60*60*24
+		tresholdTime := time.Now().Unix() - 60*60*24
 
 		pubkeys, _ = c.Db.CheckProfiles(ctx, pubkeys, tresholdTime)
 		// Last but not least, try to get the user metadata and persist it.
@@ -414,7 +405,7 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 
 		log.Println("Sync event with Id: ", j.ID)
-		var tagMap nostr.TagMap = make(nostr.TagMap, 0)
+		tagMap := make(nostr.TagMap, 0)
 		tagMap["e"] = []string{j.ID}
 		filter := nostr.Filter{
 			Tags:  tagMap,
@@ -423,12 +414,14 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 
 		evs := c.Nostr.GetEvents(ctx, filter)
 
-		c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days)
+		if _, _, err := c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days); err != nil {
+			slog.Warn(logger.GetCallerInfo(1)+" cannot save synced events", "error", err.Error())
+		}
 		ev, _ := c.Db.FindEvent(ctx, j.ID)
 
 		log.Println("Need to get it", j.ID, filter)
 
-		syncHash = fmt.Sprint(time.Now().Unix())
+		syncHash = strconv.FormatInt(time.Now().Unix(), 10)
 
 		response := &Response{}
 		response.Status = "ok"
@@ -442,7 +435,8 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 }
 
 // BlockUser returns a handler that puts the pubkey from the JSON body on the
-// block list. Status is always "ok"; an invalid body makes the handler panic.
+// block list. Status is "error" when storing the block fails; an invalid body
+// makes the handler panic.
 //
 // @Summary      Block an annoying user
 // @Description  Block user
@@ -457,7 +451,6 @@ func (c *Controller) SyncNote() http.HandlerFunc {
 // @Router       /api/blockuser [post]
 func (c *Controller) BlockUser() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -471,12 +464,15 @@ func (c *Controller) BlockUser() http.HandlerFunc {
 		w.Header().Set("Access-Control-Allow-Origin", "*") // for CORS
 		w.WriteHeader(http.StatusOK)
 
-		c.Db.CreateBlock(ctx, user.Pubkey)
-
 		response := &Response{}
 		response.Status = "ok"
 		response.Message = "Blocked pubkey: " + user.Pubkey
 		response.Data = user.Pubkey
+
+		if err := c.Db.CreateBlock(ctx, user.Pubkey); err != nil {
+			response.Status = "error"
+			response.Message = err.Error()
+		}
 
 		err = json.NewEncoder(w).Encode(response)
 		if err != nil {
@@ -503,7 +499,6 @@ func (c *Controller) BlockUser() http.HandlerFunc {
 // @Router       /api/followuser [post]
 func (c *Controller) Follow() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -525,7 +520,7 @@ func (c *Controller) Follow() http.HandlerFunc {
 				panic(err)
 			}
 			user.Pubkey = value.(string)
-			//log.Println(prefix, value, err)
+			// log.Println(prefix, value, err)
 		}
 
 		err = c.Db.CreateFollow(ctx, user.Pubkey)
@@ -562,7 +557,6 @@ func (c *Controller) Follow() http.HandlerFunc {
 // @Router       /api/unfollowuser [post]
 func (c *Controller) Unfollow() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -609,7 +603,6 @@ func (c *Controller) Unfollow() http.HandlerFunc {
 // @Router       /api/getfollowed [get]
 func (c *Controller) GetFollowedProfiles() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
@@ -647,7 +640,6 @@ func (c *Controller) GetFollowedProfiles() http.HandlerFunc {
 // @Router       /api/bookmark [post]
 func (c *Controller) AddBookMark() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -661,7 +653,7 @@ func (c *Controller) AddBookMark() http.HandlerFunc {
 		w.Header().Set("Access-Control-Allow-Origin", "*") // for CORS
 		w.WriteHeader(http.StatusOK)
 
-		err = c.Db.CreateBookMark(ctx, j.EventId)
+		err = c.Db.CreateBookMark(ctx, j.EventID)
 
 		response := &Response{}
 		response.Status = "ok"
@@ -671,7 +663,7 @@ func (c *Controller) AddBookMark() http.HandlerFunc {
 			response.Message = err.Error()
 		}
 
-		response.Data = j.EventId
+		response.Data = j.EventID
 
 		err = json.NewEncoder(w).Encode(response)
 		if err != nil {
@@ -697,7 +689,6 @@ func (c *Controller) AddBookMark() http.HandlerFunc {
 // @Router       /api/removebookmark [post]
 func (c *Controller) RemoveBookMark() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -712,7 +703,7 @@ func (c *Controller) RemoveBookMark() http.HandlerFunc {
 		w.Header().Set("Access-Control-Allow-Origin", "*") // for CORS
 		w.WriteHeader(http.StatusOK)
 
-		err = c.Db.RemoveBookMark(ctx, j.EventId)
+		err = c.Db.RemoveBookMark(ctx, j.EventID)
 
 		response := &Response{}
 		response.Status = "ok"
@@ -725,7 +716,7 @@ func (c *Controller) RemoveBookMark() http.HandlerFunc {
 			response.Message = err.Error()
 		}
 
-		response.Data = j.EventId
+		response.Data = j.EventID
 
 		err = json.NewEncoder(w).Encode(response)
 		if err != nil {
@@ -752,7 +743,6 @@ func (c *Controller) RemoveBookMark() http.HandlerFunc {
 // @Router       /api/addrelay [post]
 func (c *Controller) AddRelay() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -807,7 +797,6 @@ func (c *Controller) AddRelay() http.HandlerFunc {
 // @Router       /api/removerelay [post]
 func (c *Controller) RemoveRelay() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -823,8 +812,8 @@ func (c *Controller) RemoveRelay() http.HandlerFunc {
 
 		response := &Response{}
 		response.Status = "ok"
-		response.Message = "Remove relay: " + j.Url
-		err = c.Db.RemoveRelay(ctx, j.Url)
+		response.Message = "Remove relay: " + j.URL
+		err = c.Db.RemoveRelay(ctx, j.URL)
 		if err != nil {
 			response.Status = "error"
 			response.Message = err.Error()
@@ -857,7 +846,6 @@ func (c *Controller) RemoveRelay() http.HandlerFunc {
 // @Router       /api/getrelays [get]
 func (c *Controller) GetRelays() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -896,7 +884,6 @@ func (c *Controller) GetRelays() http.HandlerFunc {
 // @Router       /api/getnewnotescount [get]
 func (c *Controller) GetNewNotesCount() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -929,7 +916,7 @@ func (c *Controller) GetNewNotesCount() http.HandlerFunc {
 
 		count, err := c.Db.GetNewNotesCount(ctx, p.Context, options)
 
-		response.Data = fmt.Sprintf("%d", count)
+		response.Data = strconv.Itoa(count)
 
 		if err != nil {
 			response.Status = "error"
@@ -959,7 +946,6 @@ func (c *Controller) GetNewNotesCount() http.HandlerFunc {
 // @Router       /api/notes/caught-up [post]
 func (c *Controller) MarkCaughtUp() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -1004,7 +990,6 @@ func (c *Controller) MarkCaughtUp() http.HandlerFunc {
 // @Router       /api/notes/caught-up [get]
 func (c *Controller) GetCaughtUp() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
@@ -1032,7 +1017,6 @@ func (c *Controller) GetCaughtUp() http.HandlerFunc {
 // first. The handler is not routed.
 func (c *Controller) SearchEvent() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 
@@ -1058,7 +1042,9 @@ func (c *Controller) SearchEvent() http.HandlerFunc {
 
 			evs := c.Nostr.GetEvents(ctx, filter)
 
-			c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days)
+			if _, _, err := c.Db.SaveEvents(ctx, evs, c.MaxNoteAge.Days); err != nil {
+				slog.Warn(logger.GetCallerInfo(1)+" cannot save found events", "error", err.Error())
+			}
 
 			log.Println("Need to get it", j.ID, filter)
 		}
@@ -1082,11 +1068,10 @@ func (c *Controller) SearchEvent() http.HandlerFunc {
 // TODO: cancel this request when a new next or refresh page comes in.
 func (c *Controller) PreviewLink() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
-		var url Url
+		var url URL
 		err := json.NewDecoder(r.Body).Decode(&url)
 		if err != nil {
 			panic(err)
@@ -1094,7 +1079,7 @@ func (c *Controller) PreviewLink() http.HandlerFunc {
 
 		w.WriteHeader(http.StatusOK)
 
-		t := strings.TrimSpace(url.Url)
+		t := strings.TrimSpace(url.URL)
 		s := strings.Split(t, "\n")
 
 		result, _ := URLPreview(ctx, s[0])
@@ -1125,7 +1110,6 @@ func (c *Controller) PreviewLink() http.HandlerFunc {
 // @Router       /api/publish [post]
 func (c *Controller) Publish() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 
@@ -1140,15 +1124,15 @@ func (c *Controller) Publish() http.HandlerFunc {
 		log.Println("Msg to publish: ", msg.Msg)
 		var postEv db.Event
 
-		if msg.Event_id == "" {
+		if msg.EventID == "" {
 			postEv, err = c.Nostr.DoPost(msg.Msg)
 			if err != nil {
 				slog.Warn("something went wrong creating post for broadcasting", "error", err.Error())
 			}
 		}
 
-		if msg.Event_id != "" {
-			replyEv, err := c.Db.FindRawEvent(ctx, msg.Event_id)
+		if msg.EventID != "" {
+			replyEv, err := c.Db.FindRawEvent(ctx, msg.EventID)
 			if err != nil {
 				slog.Warn(logger.GetCallerInfo(1)+" Something went wrong", "error", err.Error())
 			}
@@ -1162,8 +1146,7 @@ func (c *Controller) Publish() http.HandlerFunc {
 		var wg sync.WaitGroup
 		wg.Add(1)
 		go func(wg *sync.WaitGroup, c *Controller, postEv *db.Event) {
-			c.Db.SaveNote(ctx, postEv)
-			if err != nil {
+			if _, _, err := c.Db.SaveNote(ctx, postEv); err != nil {
 				slog.Warn(logger.GetCallerInfo(1), "error", err.Error())
 			}
 			wg.Done()
@@ -1202,7 +1185,6 @@ func (c *Controller) Publish() http.HandlerFunc {
 
 		wg.Wait()
 	}
-
 }
 
 // GetMetaData returns a handler that fetches the user's profile metadata from
@@ -1221,7 +1203,6 @@ func (c *Controller) Publish() http.HandlerFunc {
 // @Router       /api/getmetadata [get]
 func (c *Controller) GetMetaData() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 
@@ -1274,7 +1255,6 @@ func (c *Controller) GetMetaData() http.HandlerFunc {
 // @Router       /api/setmetadata [post]
 func (c *Controller) SetMetaData() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 
@@ -1322,9 +1302,7 @@ func (c *Controller) SetMetaData() http.HandlerFunc {
 // @Router       /api/getprofile [get]
 func (c *Controller) GetProfile() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.Background()
-
-		profile, _ := c.Db.FindProfile(ctx, c.Pubkey)
+		profile, _ := c.Db.FindProfile(r.Context(), c.Pubkey)
 
 		response := &Response{}
 		response.Status = "ok"
@@ -1344,7 +1322,7 @@ func (c *Controller) GetProfile() http.HandlerFunc {
 // SearchProfiles returns a handler that searches stored profiles for the q
 // query parameter. An npub is decoded to a hex pubkey first. When nothing is
 // stored it looks the pubkey up on the relays, stores the profile it finds and
-// returns that.
+// returns that; when no relay has one, Data stays empty.
 //
 // @Summary      Search for profiles
 // @Description  Search for profiles
@@ -1365,7 +1343,7 @@ func (c *Controller) SearchProfiles() http.HandlerFunc {
 		response.Status = "ok"
 		response.Message = "Profile"
 
-		//var err error
+		// var err error
 		searchStr := r.URL.Query().Get("q")
 		if searchStr == "" {
 			response.Status = "error"
@@ -1398,12 +1376,16 @@ func (c *Controller) SearchProfiles() http.HandlerFunc {
 		if len(*profiles) < 1 && err == nil {
 			event, err := c.Nostr.SearchProfileByNpub(ctx, pubkey)
 			if err != nil {
-				slog.Error(err.Error())
+				slog.Error("cannot search profile on the relays", "error", err)
 				response.Status = "error"
 				response.Message = err.Error()
 			}
-			if err == nil {
-				c.Db.SaveProfile(ctx, &event)
+			if err == nil && event.Event != nil {
+				if err := c.Db.SaveProfile(ctx, &event); err != nil {
+					slog.Error("cannot save found profile", "error", err)
+					response.Status = "error"
+					response.Message = err.Error()
+				}
 				profile, _ := c.Db.FindProfile(ctx, event.Event.PubKey)
 				profiles := make([]db.Profile, 0)
 				profiles = append(profiles, profile)

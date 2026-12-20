@@ -1,6 +1,8 @@
 package db
 
-// Return to client API
+// Pagination is the paging state returned to the client: the cursor (an
+// event_created_at timestamp), the direction, the page size and whether there
+// are newer (HasNext) and older (HasPrev) pages.
 type Pagination struct {
 	Cursor    uint64 `json:"cursor"`
 	Direction string `json:"direction"`
@@ -8,6 +10,15 @@ type Pagination struct {
 	Since     uint   `json:"since"`
 	HasNext   bool   `json:"has_next"`
 	HasPrev   bool   `json:"has_prev"`
+}
+
+// timestampCursor returns the Unix timestamp ts as a page cursor; a negative
+// timestamp, which a valid event never has, becomes 0.
+func timestampCursor(ts int64) uint64 {
+	if ts < 0 {
+		return 0
+	}
+	return uint64(ts)
 }
 
 // SetCursor sets the cursor: the event_created_at Unix timestamp that the page

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	parse "net/url"
@@ -42,7 +43,7 @@ type HTMLMeta struct {
 	Videos      []string `json:"videos"`
 	MediaType   string   `json:"mediaType"`
 	ContentType string   `json:"contentType"`
-	Url         string   `json:"url"`
+	URL         string   `json:"url"`
 	Favicons    []string `json:"favicons"`
 }
 
@@ -80,10 +81,12 @@ func Message(data interface{}, message string, status bool) map[string]interface
 }
 
 // Respond writes data to w as JSON with a Content-Type of application/json.
-// Encoding errors are ignored.
+// Encoding errors are logged.
 func Respond(w http.ResponseWriter, data map[string]interface{}) {
 	w.Header().Add("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(data)
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		slog.Error("cannot encode response", "error", err.Error())
+	}
 }
 
 // URLPreview fetches url and returns a map with url, status ("ok" or
@@ -94,10 +97,10 @@ func Respond(w http.ResponseWriter, data map[string]interface{}) {
 // response status is not 200.
 func URLPreview(ctx context.Context, url string) (map[string]interface{}, error) {
 	const ConnectMaxWaitTime = 1 * time.Second
-	//const RequestMaxWaitTime = 5 * time.Second
+	// const RequestMaxWaitTime = 5 * time.Second
 
 	if url == "" {
-		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": fmt.Sprint(408), "error": "cannot do request: No url present"}, errors.New("cannot do request: No url present")
+		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": "408", "error": "cannot do request: No url present"}, errors.New("cannot do request: No url present")
 	}
 
 	meta := HTMLMeta{}
@@ -109,7 +112,7 @@ func URLPreview(ctx context.Context, url string) (map[string]interface{}, error)
 				// Control runs after DNS resolution for every connection
 				// attempt (including redirects), so it blocks SSRF even when
 				// a hostname resolves to an internal address.
-				Control: func(network, address string, _ syscall.RawConn) error {
+				Control: func(_, address string, _ syscall.RawConn) error {
 					host, _, err := net.SplitHostPort(address)
 					if err != nil {
 						return err
@@ -136,17 +139,22 @@ func URLPreview(ctx context.Context, url string) (map[string]interface{}, error)
 	resp, err := client.Do(req)
 
 	if resp != nil {
-		defer resp.Body.Close()
+		defer func() {
+			if err := resp.Body.Close(); err != nil {
+				slog.Warn("cannot close preview response body", "url", url, "error", err.Error())
+			}
+		}()
 	}
 
-	if e, ok := err.(net.Error); ok && e.Timeout() {
-		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": fmt.Sprint(408), "error": "preview do request timeout: " + err.Error()}, errors.New("do request timeout: " + err.Error())
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": "408", "error": "preview do request timeout: " + err.Error()}, errors.New("do request timeout: " + err.Error())
 	} else if err != nil {
-		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": fmt.Sprint(400), "error": "preview cannot do request: " + err.Error()}, errors.New("cannot do request: " + err.Error())
+		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": "400", "error": "preview cannot do request: " + err.Error()}, errors.New("cannot do request: " + err.Error())
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": fmt.Sprint(resp.StatusCode), "error": "request not successful"}, errors.New("request not successful " + strconv.Itoa(resp.StatusCode))
+		return map[string]interface{}{"url": url, "data": nil, "status": "error", "respcode": strconv.Itoa(resp.StatusCode), "error": "request not successful"}, errors.New("request not successful " + strconv.Itoa(resp.StatusCode))
 	}
 
 	contentType := resp.Header.Get("Content-type")
@@ -157,10 +165,10 @@ func URLPreview(ctx context.Context, url string) (map[string]interface{}, error)
 		// do this now so it won't be forgotten
 		meta = Extract(resp.Body)
 	}
-	meta.Url = url
+	meta.URL = url
 	meta.ContentType = contentType
 
-	data := map[string]interface{}{"url": url, "data": meta, "status": "ok", "respcode": fmt.Sprint(resp.StatusCode), "error": ""}
+	data := map[string]interface{}{"url": url, "data": meta, "status": "ok", "respcode": strconv.Itoa(resp.StatusCode), "error": ""}
 	return data, nil
 }
 

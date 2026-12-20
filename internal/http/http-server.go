@@ -1,18 +1,21 @@
 package http
 
 import (
-	"amavis442/nostr-reader/internal/db"
-	domain "amavis442/nostr-reader/internal/domain"
-	wrapper "amavis442/nostr-reader/internal/nostr"
-	"fmt"
 	"log/slog"
 	"mime"
 	"net/http"
 	"os"
+	"strconv"
+	"time"
+
+	"amavis442/nostr-reader/internal/db"
+	domain "amavis442/nostr-reader/internal/domain"
+	wrapper "amavis442/nostr-reader/internal/nostr"
 
 	"github.com/go-chi/chi"
 )
 
+// ServerConfig holds the HTTP server settings from config.json.
 type ServerConfig struct {
 	Port int64 `json:"port"`
 	// AllowedIPs lists client IPs (besides loopback) that may reach the API.
@@ -23,7 +26,9 @@ type ServerConfig struct {
 	AllowedOrigins []string `json:"allowed_origins"`
 }
 
-type HttpServer struct {
+// Server serves the API: it builds the router with the controller's
+// routes and listens on Server.Port. DevMode is set by the -dev flag.
+type Server struct {
 	DevMode    bool
 	Server     *ServerConfig
 	Database   *db.Storage
@@ -34,7 +39,7 @@ type HttpServer struct {
 
 // Routes builds the router with all API routes for c and stores it in
 // s.Router. port is used for the Swagger UI's doc.json URL.
-func (s *HttpServer) Routes(c *Controller, port string) {
+func (s *Server) Routes(c *Controller, port string) {
 	s.Router = routes(c, port, s.Server)
 }
 
@@ -53,34 +58,49 @@ func (s *HttpServer) Routes(c *Controller, port string) {
 // @host localhost:8080
 // @BasePath /
 
+// Timeouts of the API server. They limit slow clients (reading the request
+// headers, idle keep-alive connections) without cutting off long handlers.
+const (
+	readHeaderTimeout = 10 * time.Second
+	idleTimeout       = 120 * time.Second
+)
+
 // Start builds a Controller from the server's database, nostr wrapper and max
 // note age, sets up the routes and serves the API on the configured port
-// (8080 when none is set). It blocks while serving and exits the process when
+// (8080 when none is set), with the timeouts above. It blocks while serving and exits the process when
 // the server cannot be started.
-func (s *HttpServer) Start() {
+func (s *Server) Start() {
 	var c Controller
 	c.Pubkey = s.Nostr.Cfg.PubKey
 	c.Db = s.Database
 	c.Nostr = s.Nostr
 	c.MaxNoteAge = s.MaxNoteAge
 
-	var port string = "8080"
+	port := "8080"
 	if s.Server.Port > 0 {
-		port = fmt.Sprint(s.Server.Port)
+		port = strconv.FormatInt(s.Server.Port, 10)
 	}
 
 	s.Routes(&c, port)
-	//router := routes(&c, port)
+	// router := routes(&c, port)
 
 	// Windows may be missing this
-	mime.AddExtensionType(".js", "application/javascript")
+	if err := mime.AddExtensionType(".js", "application/javascript"); err != nil {
+		slog.Warn("cannot register mime type for .js", "error", err.Error())
+	}
 
-	slog.Info(fmt.Sprint("Server running: http://localhost:" + port))
+	slog.Info("Server running: http://localhost:" + port)
 
-	err := http.ListenAndServe(":"+port, s.Router)
+	srv := &http.Server{
+		Addr:    ":" + port,
+		Handler: s.Router,
+		// No ReadTimeout or WriteTimeout: handlers may run up to two minutes.
+		ReadHeaderTimeout: readHeaderTimeout,
+		IdleTimeout:       idleTimeout,
+	}
+	err := srv.ListenAndServe()
 	if err != nil {
-		slog.Info(fmt.Sprintf("Could not start http server on this port: %s", port))
-		slog.Error(err.Error())
+		slog.Error("could not start http server", "port", port, "error", err)
 		os.Exit(1)
 	}
 }

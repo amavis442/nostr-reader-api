@@ -4,11 +4,6 @@
 package main
 
 import (
-	"amavis442/nostr-reader/internal/config"
-	"amavis442/nostr-reader/internal/db"
-	domain "amavis442/nostr-reader/internal/domain"
-	"amavis442/nostr-reader/internal/http"
-	wrapper "amavis442/nostr-reader/internal/nostr"
 	"context"
 	"flag"
 	"fmt"
@@ -17,9 +12,16 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
+
+	"amavis442/nostr-reader/internal/config"
+	"amavis442/nostr-reader/internal/db"
+	domain "amavis442/nostr-reader/internal/domain"
+	"amavis442/nostr-reader/internal/http"
+	wrapper "amavis442/nostr-reader/internal/nostr"
 
 	"github.com/nbd-wtf/go-nostr"
 )
@@ -29,21 +31,35 @@ const name = "nostr-reader"
 const version = "0.1.1"
 
 func getFireSignalsChannel() chan os.Signal {
-
 	c := make(chan os.Signal, 1)
 	signal.Notify(c,
 		// https://www.gnu.org/software/libc/manual/html_node/Termination-Signals.html
 		syscall.SIGTERM, // "the normal way to politely ask a program to terminate"
 		syscall.SIGINT,  // Ctrl+C
 		syscall.SIGQUIT, // Ctrl-\
-		//syscall.SIGKILL, // "always fatal", "SIGKILL and SIGSTOP may not be caught by a program"
+		// syscall.SIGKILL, // "always fatal", "SIGKILL and SIGSTOP may not be caught by a program"
 		syscall.SIGHUP, // "terminal is disconnected"
 	)
 	return c
 }
 
+// closeLogFile closes the log file and reports a failure on stderr, since the
+// log itself can no longer be written to.
+func closeLogFile(f *os.File) {
+	if err := f.Close(); err != nil {
+		fmt.Fprintln(os.Stderr, "cannot close log file:", err)
+	}
+}
+
 func main() {
-	logFile, err := os.OpenFile("log.txt", os.O_CREATE|os.O_APPEND|os.O_RDWR, 0666)
+	os.Exit(run())
+}
+
+// run starts the API and returns the exit code: 0 after -h, -version or
+// -name, or when the server stops; 1 when the config cannot be loaded or the
+// database cannot be prepared.
+func run() int {
+	logFile, err := os.OpenFile("log.txt", os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o600)
 	if err != nil {
 		panic(err)
 	}
@@ -51,7 +67,7 @@ func main() {
 	log.SetOutput(mw)
 	logger := slog.New(slog.NewJSONHandler(mw, nil))
 	slog.SetDefault(logger)
-	defer logFile.Close()
+	defer closeLogFile(logFile)
 
 	exitChan := getFireSignalsChannel()
 	done := make(chan bool, 1)
@@ -64,12 +80,12 @@ func main() {
 	go func() {
 		<-done
 		fmt.Println("Closing app")
-		logFile.Close()
+		closeLogFile(logFile)
 		os.Exit(0)
 	}()
 
 	devMode := false
-	var cleanStorage bool = false
+	cleanStorage := false
 
 	helpPtr := flag.Bool("h", false, "Show help dialog")
 	modePtr := flag.Bool("dev", false, "Run in dev mode?")
@@ -96,26 +112,26 @@ func main() {
 
 	if *helpPtr {
 		flag.Usage()
-		return
+		return 0
 	}
 	if *versionPtr {
 		fmt.Println(version)
-		return
+		return 0
 	}
 
 	if *namePtr {
 		fmt.Println(name)
-		return
+		return 0
 	}
 
 	slog.Info("Running in dev mode ", "mode", *modePtr)
 	slog.Info("Cleaning database ", "cleanit", *cleanPtr)
-	slog.Info("Sync interval is: " + fmt.Sprint(*syncIntervalPtr) + " minutes")
+	slog.Info("Sync interval is: " + strconv.Itoa(*syncIntervalPtr) + " minutes")
 
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		log.Println(err.Error())
-		os.Exit(1)
+		return 1
 	}
 
 	cfg.Interval = uint(*syncIntervalPtr)
@@ -128,10 +144,10 @@ func main() {
 		cfg.MaxNoteAge = &domain.MaxNoteAge{Days: 7}
 	}
 
-	slog.Info(fmt.Sprintf("Your public key is: %s", cfg.Nostr.PubKey))
-	slog.Info(fmt.Sprintf("Your npub is: %s", cfg.Nostr.Npub))
+	slog.Info("your public key", "pubkey", cfg.Nostr.PubKey)
+	slog.Info("your npub", "npub", cfg.Nostr.Npub)
 
-	var ctx context.Context = context.Background()
+	ctx := context.Background()
 	var nostrWrapper wrapper.Wrapper
 
 	nostrWrapper.SetConfig(cfg.Nostr)
@@ -141,10 +157,9 @@ func main() {
 	st.Pubkey = cfg.Nostr.PubKey
 
 	err = st.Connect(ctx, cfg.Database) // Does not make a connection immediately but prepares so it does not yet know if the pg server is available.
-
 	if err != nil {
 		log.Println(err.Error())
-		os.Exit(1)
+		return 1
 	}
 
 	if cleanStorage {
@@ -171,12 +186,12 @@ func main() {
 			case tm := <-ticker.C:
 				slog.Info("The Current time is", "time", tm)
 				wg.Add(1)
-				go intervalTask(&wg, ctx, &st, &nostrWrapper, cfg.MaxNoteAge.Days, 120, *disableSyncPtr)
+				go intervalTask(ctx, &wg, &st, &nostrWrapper, cfg.MaxNoteAge.Days, 120, *disableSyncPtr)
 			}
 		}
 	}()
 
-	var httpServer http.HttpServer
+	var httpServer http.Server
 	httpServer.DevMode = devMode
 	httpServer.Server = cfg.Server
 	httpServer.Database = &st
@@ -186,9 +201,11 @@ func main() {
 	httpServer.Start()
 
 	wg.Wait()
+
+	return 0
 }
 
-func intervalTask(wg *sync.WaitGroup, ctx context.Context, st *db.Storage, nostrWrapper *wrapper.Wrapper, maxAgeDays int, timeOut int, syncDisabled bool) {
+func intervalTask(ctx context.Context, wg *sync.WaitGroup, st *db.Storage, nostrWrapper *wrapper.Wrapper, maxAgeDays int, timeOut int, syncDisabled bool) {
 	if syncDisabled {
 		return
 	}
@@ -206,16 +223,16 @@ func intervalTask(wg *sync.WaitGroup, ctx context.Context, st *db.Storage, nostr
 	filter := nostrWrapper.GetEventData(createdAt, false)
 	evs := nostrWrapper.GetEvents(ctx, filter)
 
-	_, missingEventIds, err := st.SaveEvents(ctx, evs, maxAgeDays) // notes older than maxAgeDays are ignored
+	_, missingEventIDs, err := st.SaveEvents(ctx, evs, maxAgeDays) // notes older than maxAgeDays are ignored
 	if err != nil {
 		slog.Error(err.Error())
 	}
 
-	if len(missingEventIds) > 0 {
+	if len(missingEventIDs) > 0 {
 		slog.Info("Sniping missing events...........")
-		//need to try to get them
+		// need to try to get them
 		filter = nostr.Filter{
-			IDs: missingEventIds,
+			IDs: missingEventIDs,
 		}
 		evs := nostrWrapper.GetEvents(ctx, filter)
 
@@ -226,5 +243,4 @@ func intervalTask(wg *sync.WaitGroup, ctx context.Context, st *db.Storage, nostr
 	}
 
 	slog.Info("Done syncing")
-
 }

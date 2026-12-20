@@ -1,10 +1,6 @@
 package config
 
 import (
-	"amavis442/nostr-reader/internal/db"
-	domain "amavis442/nostr-reader/internal/domain"
-	"amavis442/nostr-reader/internal/http"
-	wrapper "amavis442/nostr-reader/internal/nostr"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -13,16 +9,19 @@ import (
 	"runtime"
 	"strings"
 
+	"amavis442/nostr-reader/internal/db"
+	domain "amavis442/nostr-reader/internal/domain"
+	"amavis442/nostr-reader/internal/http"
+	wrapper "amavis442/nostr-reader/internal/nostr"
+
 	"github.com/nbd-wtf/go-nostr"
 	"github.com/nbd-wtf/go-nostr/nip19"
 )
 
-/**
- * Used to store the config.json file and some database related stuff for easy access
- *
- */
+// Config is the content of config.json: database, HTTP server and nostr
+// settings, plus the sync interval in minutes and the maximum age of notes.
 type Config struct {
-	Database   *db.DbConfig
+	Database   *db.Config
 	Server     *http.ServerConfig
 	Env        string
 	Interval   uint
@@ -43,12 +42,29 @@ func configDir() (string, error) {
 	}
 }
 
+// readConfigFile reads config.json from dir, without following a path that
+// leaves dir.
+func readConfigFile(dir string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			slog.Warn("cannot close config directory", "error", err.Error())
+		}
+	}()
+
+	return root.ReadFile("config.json")
+}
+
 // LoadConfig reads nostr-reader/config.json from the user's config directory
 // (~/.config on macOS, os.UserConfigDir elsewhere), creating that directory
 // when it is missing. It derives the public key, nsec and npub from the
 // configured private key, which may be given as hex or as an nsec. It exits
 // the process when the file cannot be read or parsed, and when no private key
-// is set; it returns an error when an nsec cannot be decoded.
+// is set; it returns an error when the directory cannot be created or an nsec
+// cannot be decoded.
 func LoadConfig() (*Config, error) {
 	var cfg Config
 
@@ -57,10 +73,11 @@ func LoadConfig() (*Config, error) {
 		return nil, err
 	}
 	dir = filepath.Join(dir, "nostr-reader")
-	fp := filepath.Join(dir, "config.json")
-	os.MkdirAll(filepath.Dir(fp), 0700)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
 
-	content, err := os.ReadFile(fp)
+	content, err := readConfigFile(dir)
 	if err != nil {
 		fmt.Println("Done", err)
 		slog.Error("Error when opening file", "error", err.Error())
@@ -89,7 +106,6 @@ func LoadConfig() (*Config, error) {
 			return nil, err
 		}
 	} else {
-
 		pubKey, _ = nostr.GetPublicKey(cfg.Nostr.PrivateKey)
 	}
 

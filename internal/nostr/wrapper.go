@@ -4,8 +4,6 @@
 package nostr
 
 import (
-	"amavis442/nostr-reader/internal/db"
-	"amavis442/nostr-reader/internal/logger"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,9 +14,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"amavis442/nostr-reader/internal/db"
+	"amavis442/nostr-reader/internal/logger"
+
 	"github.com/nbd-wtf/go-nostr"
 )
 
+// WrapperConfig holds the user's keys and NIP-05 address from config.json and
+// the relays to use, keyed by URL.
 type WrapperConfig struct {
 	Relays     map[string]db.Relay
 	PubKey     string
@@ -29,10 +32,8 @@ type WrapperConfig struct {
 	Filter     []string
 }
 
-type RelayUrl string
-
-var KeyUrl RelayUrl = "relayUrl"
-
+// Wrapper talks to the configured relays: it fetches events and profiles and
+// signs and publishes notes, replies and profile metadata.
 type Wrapper struct {
 	Cfg WrapperConfig
 }
@@ -55,7 +56,7 @@ func (wrapper *Wrapper) GetConfig() *WrapperConfig {
 // on https://github.com/mattn/algia/blob/main/main.go.
 func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Context, *nostr.Relay) bool) {
 	var wg sync.WaitGroup
-	for relayUrl, v := range wrapper.Cfg.Relays {
+	for relayURL, v := range wrapper.Cfg.Relays {
 		if r.Write && !v.Write {
 			continue
 		}
@@ -67,12 +68,12 @@ func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Conte
 		}
 		wg.Add(1)
 
-		go func(wg *sync.WaitGroup, relayUrl string, v db.Relay) {
+		go func(wg *sync.WaitGroup, relayURL string) {
 			defer wg.Done()
 
-			relay, err := nostr.RelayConnect(ctx, relayUrl)
+			relay, err := nostr.RelayConnect(ctx, relayURL)
 			if err != nil {
-				slog.Info("can't connect to relay: " + relayUrl)
+				slog.Info("can't connect to relay: " + relayURL)
 				return
 			}
 
@@ -80,8 +81,10 @@ func (wrapper *Wrapper) Do(ctx context.Context, r db.Relay, f func(context.Conte
 				ctx.Done()
 			}
 
-			relay.Close()
-		}(&wg, relayUrl, v)
+			if err := relay.Close(); err != nil {
+				slog.Debug("cannot close relay connection", "relay", relayURL, "error", err.Error())
+			}
+		}(&wg, relayURL)
 	}
 	wg.Wait()
 }
@@ -134,7 +137,7 @@ func (wrapper *Wrapper) DoReply(content string, replyEv db.Event) (db.Event, err
 	ev.Event.Kind = nostr.KindTextNote
 	ev.Event.Content = content
 
-	var hasRootTag bool = false
+	hasRootTag := false
 
 	// We reply to the root of the Thread
 	if len(replyETags) == 0 {
@@ -209,15 +212,15 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 
 	wrapper.Do(ctx, db.Relay{Read: true}, func(ctx context.Context, relay *nostr.Relay) bool {
 		evs, err := relay.QuerySync(ctx, filter)
-		slog.Info(fmt.Sprintf("connecting to: %s", relay.URL))
+		slog.Info("connecting to relay", "relay", relay.URL)
 		if err != nil {
 			return true
 		}
 		for _, ev := range evs {
 			resultEv, ok := m.Load(ev.ID)
 			if !ok {
-				//log.Println(relay.URL, "::", ev.CreatedAt.Time().UTC())
-				//log.Println("Kind:", ev.Kind, "Event ID:", ev.ID)
+				// log.Println(relay.URL, "::", ev.CreatedAt.Time().UTC())
+				// log.Println("Kind:", ev.Kind, "Event ID:", ev.ID)
 
 				myEvent := &db.Event{}
 				myEvent.Event = &nostr.Event{}
@@ -237,7 +240,7 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 	})
 
 	var evs []*db.Event
-	m.Range(func(k, v any) bool {
+	m.Range(func(_, v any) bool {
 		event := v.(*db.Event)
 		if event.Event.Kind == 1 && len(event.Event.Content) > 0 {
 			evs = append(evs, event)
@@ -257,7 +260,7 @@ func (wrapper *Wrapper) GetEvents(ctx context.Context, filter nostr.Filter) []*d
 // empty filter when createdAt is less than a minute ago, so the relays are not
 // asked again right after a sync.
 func (wrapper *Wrapper) GetEventData(createdAt int64, withOffset bool) nostr.Filter {
-	var createdAtOffset int64 = time.Now().Unix() - 60
+	createdAtOffset := time.Now().Unix() - 60
 	if createdAt < 1 {
 		createdAt = createdAtOffset
 	}
@@ -265,7 +268,7 @@ func (wrapper *Wrapper) GetEventData(createdAt int64, withOffset bool) nostr.Fil
 		log.Printf("Time lapse is to short for getting new data %d %d", createdAt, createdAtOffset)
 		return nostr.Filter{}
 	}
-	var timeStamp nostr.Timestamp = nostr.Timestamp(createdAt + 1)
+	timeStamp := nostr.Timestamp(createdAt + 1)
 
 	filter := nostr.Filter{
 		Kinds: []int{nostr.KindTextNote, nostr.KindReaction, nostr.KindArticle, nostr.KindDeletion, nostr.KindProfileMetadata, nostr.KindRecommendServer, 2003, 2004, 9802},
@@ -281,7 +284,7 @@ func (wrapper *Wrapper) GetEventData(createdAt int64, withOffset bool) nostr.Fil
 // the read relays and returns each event once. It does not store them. It
 // returns nil when pubkeys is empty.
 func (wrapper *Wrapper) UpdateProfiles(ctx context.Context, pubkeys []string) []*db.Event {
-	if (len(pubkeys)) < 1 {
+	if len(pubkeys) < 1 {
 		return nil
 	}
 
@@ -305,7 +308,7 @@ func (wrapper *Wrapper) UpdateProfiles(ctx context.Context, pubkeys []string) []
 	})
 
 	var evs []*db.Event
-	m.Range(func(k, v any) bool {
+	m.Range(func(_, v any) bool {
 		var event db.Event
 		event.Event = &nostr.Event{}
 		event.Event = v.(*nostr.Event)
@@ -387,9 +390,9 @@ func (wrapper *Wrapper) GetMetaData(ctx context.Context) (db.Event, error) {
 	return db.Event{}, nil
 }
 
-// NostrProfile is the content of a profile metadata event (kind 0), with the
+// profileMetadata is the content of a profile metadata event (kind 0), with the
 // field names NIP-01 and NIP-24 prescribe. Empty fields are left out.
-type NostrProfile struct {
+type profileMetadata struct {
 	Name        string `json:"name,omitempty"`
 	DisplayName string `json:"display_name,omitempty"`
 	About       string `json:"about,omitempty"`
@@ -402,7 +405,7 @@ type NostrProfile struct {
 // metadataContent returns the JSON content of a profile metadata event for
 // user.
 func metadataContent(user *db.Profile) (string, error) {
-	profile := NostrProfile{
+	profile := profileMetadata{
 		Name:        user.Name.String,
 		DisplayName: user.DisplayName.String,
 		About:       user.About.String,
@@ -472,6 +475,6 @@ func (wrapper *Wrapper) UpdateRelays(relays []db.Relay) {
 	wrapper.Cfg.Relays = make(map[string]db.Relay, 0)
 
 	for _, relay := range relays {
-		wrapper.Cfg.Relays[relay.Url] = db.Relay{Read: relay.Read, Write: relay.Write, Search: relay.Search}
+		wrapper.Cfg.Relays[relay.URL] = db.Relay{Read: relay.Read, Write: relay.Write, Search: relay.Search}
 	}
 }
